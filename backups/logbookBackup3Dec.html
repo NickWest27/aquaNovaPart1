@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AquaNova DSV - Digital Logboook</title>
+    <style>
+        /* Reset and base styles */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Arial', sans-serif;
+        }
+
+        body {
+            background-color: #0a192f;
+            color: #64ffda;
+            line-height: 1.6;
+            padding: 20px;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /*Header styles */
+        header {
+            border-bottom: 2px solid #64ffda;
+            padding-bottom: 20px;
+            margin-bottom: 30px;
+        }
+
+        h1 {
+            color: #fff;
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 0 0 10px rgba(100, 255, 218, 0.5);
+        }
+
+        h2 {
+            color: #8892b0;
+            font-size: 1.5em;
+            margin-bottom: 20px;
+        }
+
+        .log-info {
+            background-color: rgba(100, 255, 218, 0.1);
+            padding: 15px;
+            border-radius: 5px;
+            border-left: 4px solid #64ffda;
+        }
+
+        /* Main content styles */
+        main {
+            flex: 1;
+        }
+
+        .log-entry {
+            background-color: rgba(100, 255, 218, 0.05);
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border: 1px solid rgba(100, 255, 218, 0.2);
+            position: relative;
+        }
+        .log-entry:hover {
+            box-shadow: 0 0 15px rgba(100, 255, 218, 0.2);
+            transition: all 0.3s ease;
+        }
+
+        .log-entry h3 {
+            color: #fff;
+            margin-bottom: 15px;
+        }
+
+        .entry-content {
+            margin-bottom: 15px;
+        } 
+
+        .entry-content ul {
+            list-style-position: inside;
+            margin-left: 20px;
+        }
+
+        .entry-metadata {
+            font-size: 0.9em;
+            color: #8892b0;
+            display: flex;
+            justify-content: space-between;
+            border-top: 1px solid rgba(100, 255, 218, 0.2);
+            padding-top: 10px;
+        }
+
+        /* Footer Styles */
+        footer {
+            text-align: center;
+            padding-top: 20px;
+            border-top: 2px solid #64ffda;
+            margin-top: 30px;
+            font-size: 0.9em;
+            color: #8892b0;
+        }
+
+        /* Responsive Design */
+        @media (max-width:768px) {
+            body {
+                padding: 10px;
+            }
+            h1 {
+                font-size: 2em;
+            }
+            .log-entry {
+                padding: 15px;
+            }
+        }
+
+        /* Additional CSS for new controls */
+        .logbook-controls {
+            margin-top: 20px;
+            display: flex;
+            gap: 10px;
+        }
+
+        .control-btn {
+            background-color: rgba(100, 255, 218, 0.1);
+            border: 1px solid #64ffda;
+            color: #64ffda;
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .control-btn:hover {
+            background-color: rgba(100, 255, 218, 0.2);
+            box-shadow: 0 0 10px rgba(100, 255, 218, 0.3);
+        }
+
+        .control-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .log-textarea {
+            width: 100%;
+            min-height: 100px;
+            background-color: rgba(10, 25, 47, 0.7);
+            border: 1px solid rgba(100, 255, 218, 0.2);
+            border-radius: 4px;
+            color: #64ffda;
+            padding: 10px;
+            margin-bottom: 10px;
+            resize: vertical;
+        }
+
+        .log-textarea:focus {
+            outline: none;
+            border-color: #64ffda;
+            box-shadow: 0 0 10px rgba(100, 255, 218, 0.2);
+        }
+
+    </style> 
+</head>
+<body>
+    <header>
+        <h1>AquaNova DSV</h1>
+        <h2>System Consultant's Logbook</h2>
+        <div class="log-info">
+            <!-- Maybe I should include name, Identity number, rank, security clearance level here?-->
+            <p>Location: Woods Hole Oceanographic Institute</p>
+            <p>Status: Dry Dock - Systems Intigration Phase</p>
+            <p>Date: <span id="current-date"></span></p>
+        </div>
+    </header>
+
+    <main>
+        <section class="log-entry">
+            <h3>Mission Log</h3>
+            <div class="entry-content">
+                <p>Today I start as the newly appointed systems consultant, I'm excited to be part of this historic mission. My name is Nicholas Westmoreland, and I look forward to working with the crew to bring the AquaNova's systems online and prepare for our first voyage.<br>
+                Primary Objectives:</p>
+                <ul>
+                    <li>Interface Development</li>
+                    <li>System Integration and testing</li>
+                    <li>System advisor</li>
+                    <li>Crew training support for system usage</li>
+                </ul>
+            </div>
+            <div class="entry-metadata">
+                <span class="timestamp"></span>
+                <span class="entry-id">LOG-0001</span>
+            </div>
+            <!-- Maybe I should create a section for personal log entries for personal observations and musings-->
+        </section>
+        <section class="log-entry">
+            <h3>Personal Log</h3>
+            <div class="entry-content">
+                <p>This place is amazing! I met Dr. Moreno, She's been my first point of contact besides ARIA. ARIA is very impressive. I thought Captain Voss or Mr. Patel in Engineering would be guiding me. I guess this is a research vessel afterall. Pretty tight security for a research vessel. I guess OERA has secret propriety tech here they don't want the militaries of the world turning into weapons.<br>
+                People also keep calling me 'Captain', I even got a salute today! It's nice to be recognised, but I'm retired and does everyone know my history?</p>
+            </div>
+            <div class="entry-metadata">
+                <span class="timestamp"></span>
+                <span class="entry-id">P.LOG-0001</span>
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        <p>Confidential - Authorized Access Only</p>
+        <p>&copy; 2074 O.E.R.A - Oceanic Exploration and Research Alliance. All rights reserved.</p>
+    </footer>
+
+    <script>
+        // Initialize the logbook system
+        class LogbookSystem {
+            constructor() {
+                this.currentEntryId = 1; // Initialize entry ID counter
+                this.initializeLogbook();
+
+            }
+
+            initializeLogbook() {
+                this.updateCurrentDate(); // Set current date in header
+                this.setInitialTimestamps(); //Set initial entry timestamp
+                this.addLogbookControls(); // Add event listeners (controls)
+            }
+
+            updateCurrentDate() {
+                const dateElement = document.getElementById('current-date');
+                const currentDate = new Date();
+                currentDate.setFullYear(currentDate.getFullYear() + 50); // Add 50 years
+                dateElement.textContent = currentDate.toLocaleDateString('en-US', {
+                    year: 'numeric',
+                    month: 'long',
+                    day: 'numeric'
+                });
+            }
+
+            setInitialTimestamps() {
+                const timestamps = document.querySelectorAll('.timestamp');
+                timestamps.forEach(timestamp => {
+                    this.setTimestampAndDate(timestamp);
+                });
+            }
+
+            setTimestampAndDate(element) {
+                const now = new Date();
+                const time = now.toLocaleTimeString('en-US', {
+                    hour12: false,
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    second: '2-digit'
+                });
+                const date = now.toISOString().split('T')[0].replace(/-/g, '/'); // Format YYYY/MM/DD
+                element.innerHTML = `${time}<br>${date}`;
+            }
+
+            addLogbookControls() {
+                const controlPanel = document.createElement('div');
+                controlPanel.className = 'logbook-controls';
+                controlPanel.innerHTML = `
+                    <button id="new-entry" class="control-btn">New Entry</button>
+                `;
+                document.querySelector('header').appendChild(controlPanel);
+                document.getElementById('new-entry').addEventListener('click', () => this.createNewEntry());
+            }
+
+            createNewEntry() {
+                const logType = prompt("Enter log type (Mission or Personal):").toLowerCase();
+                if (logType !== "mission" && logType !== "personal") {
+                    alert("Invalid log type. Please enter 'Mission' or 'Personal'.");
+                return;
+                }
+
+                this.currentEntryId++;
+                const newEntry = document.createElement('section');
+                newEntry.className = 'log-entry';
+                newEntry.innerHTML = `
+                    <h3>${logType === "mission" ? "Mission Log" : "Personal Log"}</h3>
+                    <div class="entry-content">
+                        <textarea class="log-textarea" placeholder="Enter your log entry..."></textarea>
+                    </div>
+                    <div class="entry-metadata">
+                        <span class="timestamp"></span>
+                        <span class="entry-id">${logType === "mission" ? "LOG" : "P.LOG"}-${String(this.currentEntryId).padStart(4, '0')}</span>
+                    </div>
+                    <div class="logbook-controls">
+                        <button class="control-btn save-btn">Save Entry</button>
+                    </div>
+                `;
+
+                document.querySelector('main').appendChild(newEntry);
+
+                // Set timestamp and date for new entry
+                const timestampElement = newEntry.querySelector('.timestamp');
+                this.setTimestampAndDate(timestampElement);
+
+                // Scroll into view and focus on textarea
+                newEntry.scrollIntoView({ behavior: 'smooth' });
+                newEntry.querySelector('.log-textarea').focus();
+
+                // Save button functionality
+                const saveButton = newEntry.querySelector('.save-btn');
+                if (!saveButton) {
+                    console.error("Save button not found!");
+                    return;
+                }
+
+                saveButton.addEventListener('click', () => this.saveLog(newEntry));
+            }
+
+            saveLog(entry) {
+                const textarea = entry.querySelector('.log-textarea');
+                const saveBtn = entry.querySelector('.save-btn');
+                
+                // Validate the log entry
+                if (!textarea.value.trim()) {
+                    alert('Log entry cannot be empty');
+                    return;
+                }
+
+
+                console.log('Saving log entry:', textarea.value); // Console feedback
+
+                // Add visual feedback during saving
+                saveBtn.textContent = 'Saving...';
+                saveBtn.disabled = true;
+
+                // Simulate a save delay
+                setTimeout(() => {
+                    const entryContent = document.createElement('div');
+                    entryContent.className = 'entry-content';
+                    entryContent.innerHTML = `<p>${textarea.value}</p>`;
+                    textarea.replaceWith(entryContent);
+
+                    // remove the save button
+                    saveBtn.remove();
+                    console.log('Log entry published.');
+                }, 1000);
+            }
+        }
+        
+        // Initialize the logbook when the page loads
+        window.addEventListener('DOMContentLoaded', () => {
+          new LogbookSystem();
+        });
+
+    </script>
+</body>
+</html>
