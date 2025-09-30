@@ -51,6 +51,29 @@
             margin-bottom: 20px;
         }
 
+        button {
+            background-color: #1a4d2e;
+            color: #00ff88;
+            border: 2px solid #00ff88;
+            padding: 10px 20px;
+            margin: 5px;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            cursor: pointer;
+            border-radius: 4px;
+            transition: all 0.3s;
+        }
+
+        button:hover {
+            background-color: #00ff88;
+            color: #0a0e27;
+            box-shadow: 0 0 15px #00ff88;
+        }
+
+        button:active {
+            transform: scale(0.95);
+        }
+
         /* #id selector targets the element with this id */
         #viewport {
             background-color: #000814;
@@ -74,48 +97,274 @@
      <!-- Main Viewport -->
     <section id="viewport">
         <h2>Main Viewport</h2>
-        <p>Deep ocean ahead. Depth: 2,400 meters</p>
+        <p>Mode: ----</p>
     </section>
 
     <!-- Bridge Stations -->
     <section id="helm-station">
         <h2>Helm Station</h2>
-        <p>Course: 270° West</p>
-        <p>Speed: 15 knots</p>
+        <p>Speed: --- knots</p>
+        <p>Course: ---° West</p>
+        <p>Depth: ---- meters</p>
+    </section>
+
+    <section id="control-panel">
+        <h2>Control Panel</h2>
+        <button id="decSpd-btn">Slower</button>
+        <button id="incSpd-btn">Faster</button>
+        <button id="dive-btn">Dive</button>
+        <button id="rise-btn">Rise</button>
+        <button id="lights-btn">Toggle Lights</button>
+        <button id="sonar-btn">Sonar Pulse</button>
     </section>
 
     <section id="system-monitor">
         <h2>Systems Monitor</h2>
-        <p>Hull Integrity: 100%</p>
-        <p>Power: ONLINE</p>
-        <p>Life Support: OPTIMAL</p>
+        <p>Hull Integrity: ---- %</p>
+        <p>Power: ----</p>
+        <p>Life Support: ----</p>
+        <p>Lights: ----</p>
     </section>
 
     <section id="communications">
         <h2>Communications</h2>
-        <p>Radio: Active</p>
-        <p>Sonar: Scanning</p>
+        <p>Radio: ----</p>
+        <p>Sonar: ----</p>
     </section>
 
     <!-- Java Script -->
     <script>
-        // Mission Clock System, grabs the current time and formats it to HH:MM:SS
+        // ========================================
+        // MODEL - The Ship's Central Computer
+        // ========================================
+        
+        const ShipModel = {
+            // All ship data in one place
+            speed: 15,
+            course: 270,
+            depth: 1000,
+            hullIntegrity: 100,
+            power: true,
+            lifeSupport: true,
+            lightsOn: false,
+            sonarOn: false,
+            radioOn: true,
+            viewMode: 'External view',
+            
+            // Methods to change ship state
+            slowDown: function(knots) {
+                this.speed -= knots;
+                if (this.speed < -15) {
+                    this.speed = -15;
+                    console.log(`We are at full aft speed Sir!`);
+                }
+                console.log(`Make my speed ${this.speed}knots, aye Sir`);
+            },
+
+            speedUp: function(knots) {
+                this.speed += knots;
+                if (this.speed > 160) {
+                    this.speed = 160, 
+                    console.log(`We are at maximum forward speed Sir!`);
+                }
+                console.log(`Make my speed ${this.speed}knots, aye Sir`);
+            },
+
+            dive: function(meters) {
+                this.depth += meters;
+                if (this.depth > 2400) {
+                    console.log(`We are passed crushdepth by ${this.depth - 2400} meter Sir!`);
+                    this.hullIntegrity -= 10;
+                }
+                console.log(`Make my depth ${this.depth}m, aye Sir`);
+            },
+            
+            rise: function(meters) {
+                this.depth -= meters;
+                if (this.depth < 0) {
+                    this.depth = 0;
+                    console.log(`We have surfaced Sir!`);
+                }
+                console.log(`Make my depth ${this.depth}m, aye Sir` );
+            },
+            
+            toggleLights: function() {
+                this.lightsOn = !this.lightsOn;
+                console.log(`Lights: ${this.lightsOn ? 'ON' : 'OFF'}`);
+            },
+            
+            toggleSonar: function() {
+                this.sonarOn = !this.sonarOn;
+                console.log(`Sonar: ${this.sonarOn ? 'SCANNING' : 'STANDBY'}`);
+            },
+            
+            // Get full status report
+            getStatus: function() {
+                return {
+                    speed: this.speed,
+                    course: this.course,
+                    depth: this.depth,
+                    hullIntegrity: this.hullIntegrity,
+                    power: this.power,
+                    lifeSupport: this.lifeSupport,
+                    lightsOn: this.lightsOn,
+                    sonarOn: this.sonarOn,
+                    radioOn: this.radioOn,
+                    viewMode: this.viewMode
+                };
+            }
+        };
+        
+        // ========================================
+        // VIEW - Display Updates
+        // ========================================
+        
+        const ShipView = {
+            // Cache element references
+            elements: {
+                viewport: document.getElementById('viewport'),
+                helmStation: document.getElementById('helm-station'),
+                systemMonitor: document.getElementById('system-monitor'),
+                communications: document.getElementById('communications'),
+                lightsBtn: document.getElementById('lights-btn'),
+                sonarBtn: document.getElementById('sonar-btn')
+            },
+            
+            // Update all displays
+            updateAll: function() {
+                this.updateViewport();
+                this.updateHelmStation();
+                this.updateSystemMonitor();
+                this.updateCommunications();
+                this.updateButtons();
+            },
+            
+            updateViewport: function() {
+                const status = ShipModel.getStatus();
+                this.elements.viewport.innerHTML = `
+                    <h2>Main Viewport</h2>
+                    <p>Mode: ${status.viewMode}</p>
+                `;
+                
+                // Change background based on lights
+                this.elements.viewport.style.backgroundColor = 
+                    status.lightsOn ? "#1a3a52" : "#000814";
+            },
+            
+            updateHelmStation: function() {
+                const status = ShipModel.getStatus();
+                this.elements.helmStation.innerHTML = `
+                    <h2>Helm Station</h2>
+                    <p>Speed: ${status.speed} knots</p>
+                    <p>Course: ${status.course}° West</p>
+                    <p>Depth: ${status.depth} meters</p>
+
+                `;
+            },
+            
+            updateSystemMonitor: function() {
+                const status = ShipModel.getStatus();
+                this.elements.systemMonitor.innerHTML = `
+                    <h2>Systems Monitor</h2>
+                    <p>Hull Integrity: ${status.hullIntegrity}%</p>
+                    <p>Power: ${status.power ? 'ONLINE' : 'OFFLINE'}</p>
+                    <p>Life Support: ${status.lifeSupport ? 'OPTIMAL' : 'CRITICAL'}</p>
+                    <p>Lights: ${status.lightsOn ? 'ON' : 'OFF'}</p>
+                `;
+            },
+            
+            updateCommunications: function() {
+                const status = ShipModel.getStatus();
+                this.elements.communications.innerHTML = `
+                    <h2>Communications</h2>
+                    <p>Radio: ${status.radioOn ? 'ACTIVE' : 'OFFLINE'}</p>
+                    <p>Sonar: ${status.sonarOn ? 'SCANNING' : 'STANDBY'}</p>
+                `;
+            },
+            
+            updateButtons: function() {
+                const status = ShipModel.getStatus();
+                
+                // Lights button
+                if (status.lightsOn) {
+                    this.elements.lightsBtn.style.backgroundColor = "#00ff88";
+                    this.elements.lightsBtn.style.color = "#0a0e27";
+                } else {
+                    this.elements.lightsBtn.style.backgroundColor = "#1a4d2e";
+                    this.elements.lightsBtn.style.color = "#00ff88";
+                }
+                
+                // Sonar button
+                if (status.sonarOn) {
+                    this.elements.sonarBtn.style.backgroundColor = "#00ff88";
+                    this.elements.sonarBtn.style.color = "#0a0e27";
+                } else {
+                    this.elements.sonarBtn.style.backgroundColor = "#1a4d2e";
+                    this.elements.sonarBtn.style.color = "#00ff88";
+                }
+            }
+        };
+        
+        // ========================================
+        // CONTROLLER - Button Handlers
+        // ========================================
+        
+        const ShipController = {
+            init: function() {
+                // Set up all button listeners
+                document.getElementById('decSpd-btn').addEventListener('click', () => {
+                    ShipModel.slowDown(5);
+                    ShipView.updateAll();
+                });
+                document.getElementById('incSpd-btn').addEventListener('click', () => {
+                    ShipModel.speedUp(5);
+                    ShipView.updateAll();
+                });
+                document.getElementById('dive-btn').addEventListener('click', () => {
+                    ShipModel.dive(100);
+                    ShipView.updateAll();
+                });
+                
+                document.getElementById('rise-btn').addEventListener('click', () => {
+                    ShipModel.rise(100);
+                    ShipView.updateAll();
+                });
+                
+                document.getElementById('lights-btn').addEventListener('click', () => {
+                    ShipModel.toggleLights();
+                    ShipView.updateAll();
+                });
+                
+                document.getElementById('sonar-btn').addEventListener('click', () => {
+                    ShipModel.toggleSonar();
+                    ShipView.updateAll();
+                });
+                
+                // Initial render
+                ShipView.updateAll();
+            }
+        };
+        
+        // ========================================
+        // MISSION CLOCK (Separate System)
+        // ========================================
+        
         function updateClock() {
-            const now = new Date(); // Get a new Date() object
-            const hours = String(now.getHours()).padStart(2, '0'); // Sting manipulation - padStart ensures "9" becomes "09"
+            const now = new Date();
+            const hours = String(now.getHours()).padStart(2, '0');
             const minutes = String(now.getMinutes()).padStart(2, '0');
             const seconds = String(now.getSeconds()).padStart(2, '0');
-
             const timeString = hours + ':' + minutes + ':' + seconds;
-            // Find the #mission-clock element, .textContent changes whats displayed in the element
             document.getElementById('mission-clock').textContent = 'Mission Time: ' + timeString;
         }
-
-        // Update clock every second using setInterval() timer object
         setInterval(updateClock, 1000);
-
-        // Start immediatly
         updateClock();
+        
+        // ========================================
+        // START THE SUBMARINE!
+        // ========================================
+        
+        ShipController.init();
     </script>
 </body>
 </html>
