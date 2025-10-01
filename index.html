@@ -5,726 +5,682 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Aqua Nova - Deep Sea Research Vessel</title>
 
-    <!-- Styling -->
     <style>
-        /* Color Scheme:
-            Cyan (#00ffff) - Primary displays and text
-            Green (#00ff88) - Ship name and important indicators
-            Orange (#ffaa00) - Station headers
-            sans-serif font - Clean and modern look
-            Monospace font - Classic computer terminal look */
+        /* Airbus A320 Inspired Color Scheme */
+        :root {
+            --primary-bg: #0a192f;
+            --secondary-bg: #112240;
+            --screen-bg: #001529;
+            --primary-cyan: #64ffda;
+            --primary-green: #00ff88;
+            --primary-orange: #ffa500;
+            --text-gray: #8892b0;
+            --text-white: #e6f1ff;
+            --button-inactive: rgba(0, 0, 0, 0.3);
+            --button-active: rgba(100, 255, 218, 0.2);
+        }
         
-            /* Selectors (body, header, h1...) */
         body {
-            background-color: #0a0e27;
-            color: #00ffff;
-            font-family: Arial, Helvetica, sans-serif;
+            background-color: var(--primary-bg);
+            color: var(--text-white);
+            font-family: 'Courier New', monospace;
             margin: 0;
             padding: 20px;
         }
 
         header {
             text-align: center;
-            border-bottom: 2px solid #00ffff;
+            border-bottom: 2px solid var(--primary-cyan);
             padding-bottom: 15px;
             margin-bottom: 30px;
         }
 
         h1 {
-            color: #00ff88;
+            color: var(--primary-green);
             font-size: 2.5em;
             margin: 0;
-            text-shadow: 0 0 10px #00ff88;
+            text-shadow: 0 0 10px var(--primary-green);
         }
 
         h2 {
-            color: #ffaa00;
-            border-left: 4px solid #ffaa00;
+            color: var(--primary-orange);
+            border-left: 4px solid var(--primary-orange);
             padding-left: 10px;
+            font-size: 1.2em;
+            margin: 0 0 10px 0;
+        }
+
+        h3 {
+            color: var(--primary-cyan);
+            font-size: 14px;
+            margin: 5px 0;
+            text-align: center;
         }
         
         p {
             margin: 5px 0;
+            color: var(--text-gray);
         }
 
         section {
-            background-color: #1a1f3a;
-            border: 1px solid #00ffff;
+            background-color: var(--secondary-bg);
+            border: 1px solid var(--primary-cyan);
             border-radius: 8px;
             padding: 15px;
             margin-bottom: 20px;
         }
 
+        /* Airbus-style buttons */
         button {
-            background-color: #1a4d2e;
-            color: #00ff88;
-            border: 2px solid #00ff88;
-            padding: 10px 20px;
+            background-color: var(--button-inactive);
+            color: var(--text-gray);
+            border: 2px solid var(--text-gray);
+            padding: 8px 16px;
             margin: 5px;
             font-family: 'Courier New', monospace;
-            font-size: 14px;
+            font-size: 13px;
+            font-weight: bold;
             cursor: pointer;
             border-radius: 4px;
-            transition: all 0.3s;
+            transition: all 0.2s;
+            text-transform: uppercase;
         }
 
         button:hover {
-            background-color: #00ff88;
-            color: #0a0e27;
-            box-shadow: 0 0 15px #00ff88;
+            background-color: var(--button-active);
+            color: var(--text-white);
+            border-color: var(--primary-cyan);
+            box-shadow: 0 0 10px var(--button-active);
         }
 
         button:active {
             transform: scale(0.95);
         }
 
-        canvas {
-            background-color: #000814;
-            border: 2px solid #00ffff;
-            border-radius: 4px;
-            display: block;
+        button.active {
+            background-color: var(--primary-green);
+            color: var(--primary-bg);
+            border-color: var(--primary-green);
         }
 
-        /* #id selector targets the element with this id */
-        #viewport {
-            background-color: #000814;
-            border: 3px solid #0066ff;
-            min-height: 150px;
+        /* Main display screen */
+        #main-screen {
+            background-color: var(--screen-bg);
+            border: 3px solid var(--primary-cyan);
+            min-height: 400px;
         }
 
-        #viewport-content {
-            min-height: 300px;
-            padding: 10px;
+        #main-screen-content {
+            padding: 20px;
+            min-height: 360px;
         }
 
-        .pfd-container {
+        /* Display modes */
+        .screen-external {
+            text-align: center;
+            padding: 40px 20px;
+            font-size: 16px;
+        }
+
+        .screen-external p {
+            color: var(--primary-cyan);
+            margin: 10px 0;
+        }
+
+        .pfd-display {
             display: flex;
             justify-content: center;
-            gap: 20px;
+            gap: 15px;
             align-items: center;
             flex-wrap: wrap;
         }
 
-        .external-view {
+        .pfd-instrument {
             text-align: center;
-            padding: 40px;
-            font-size: 18px;
         }
 
-        #display-selector button {
-            margin: 5px;
+        canvas {
+            background-color: var(--screen-bg);
+            border: 2px solid var(--primary-cyan);
+            border-radius: 4px;
         }
 
-        #display-selector .active-display {
-            background-color: #00ff88;
-            color: #0a0e27;
+        /* Info readouts */
+        .readout {
+            color: var(--primary-green);
+            font-weight: bold;
         }
 
-        #pfd-section h3{
-            color: #00ffff;
-            font-size: 14px;
-            margin: 5px 0;
-            border: none;
-            padding: 0;
+        /* Display selector buttons */
+        #display-selector button.active {
+            background-color: var(--primary-green);
+            color: var(--primary-bg);
+            border-color: var(--primary-green);
+        }
+
+        /* Control panel layout */
+        #control-panel {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 10px;
+        }
+
+        #control-panel button {
+            width: 100%;
         }
     </style>
 </head>
 <body>
-    <!-- Bridge Header -->
+    <!-- Header -->
     <header>
         <h1>AQUA NOVA</h1>
-        <p>Deep Sea Research Vessel - Bridge</p>
+        <p style="color: var(--primary-cyan);">Deep Sea Research Vessel</p>
         <p id="mission-clock">Mission Time: --:--:--</p>
     </header>
 
-    <!-- Main Viewport - This is now the main display area -->
-    <section id="viewport">
-        <h2>Main Viewport</h2>
-        <div id="viewport-content"></div>
+    <!-- Main Display Screen -->
+    <section id="main-screen">
+        <h2>Main Display</h2>
+        <div id="main-screen-content"></div>
     </section>
 
-    <!-- Display Selector -->
+    <!-- Display Mode Selector -->
     <section id="display-selector">
-        <h2>Display Selector</h2>
-        <p>Mode: <span id="mode-display">EXTERNAL</span></p>
-        <button id="external-btn">External</button>
-        <button id="pfd-btn">PFD</button>
-        <button id="comms-btn">Communications</button>
-        <button id="nav-btn">Navigation</button>
+        <h2>Display Mode</h2>
+        <button id="btn-external">External</button>
+        <button id="btn-pfd">PFD</button>
+        <button id="btn-comms">Comms</button>
+        <button id="btn-nav">Navigation</button>
     </section>
 
     <!-- Control Panel -->
     <section id="control-panel">
-        <h2>Control Panel</h2>
-        <button id="decSpd-btn">Slower</button>
-        <button id="incSpd-btn">Faster</button>
-        <button id="dive-btn">Dive</button>
-        <button id="rise-btn">Rise</button>
-        <button id="lights-btn">Toggle Lights</button>
-        <button id="sonar-btn">Sonar Pulse</button>
+        <h2 style="grid-column: 1 / -1;">Flight Controls</h2>
+        <button id="btn-speed-dec">Speed -5</button>
+        <button id="btn-speed-inc">Speed +5</button>
+        <button id="btn-dive">Dive</button>
+        <button id="btn-rise">Rise</button>
+        <button id="btn-lights">Lights</button>
+        <button id="btn-sonar">Sonar</button>
     </section>
 
-    <!-- Info Panels (always visible) -->
-    <section id="helm-station">
-        <h2>Helm Station</h2>
-        <p>Speed: <span id="speed-readout">---</span> knots</p>
-        <p>Course: <span id="course-readout">---</span>°</p>
-        <p>Depth: <span id="depth-readout">---</span> meters</p>
+    <!-- Navigation Data -->
+    <section id="nav-data">
+        <h2>Navigation Data</h2>
+        <p>Speed: <span class="readout" id="readout-speed">---</span> knots</p>
+        <p>Heading: <span class="readout" id="readout-heading">---</span>°</p>
+        <p>Depth: <span class="readout" id="readout-depth">---</span> m</p>
     </section>
 
-    <section id="system-monitor">
-        <h2>Systems Monitor</h2>
-        <p>Hull Integrity: <span id="hull-readout">---</span>%</p>
-        <p>Power: <span id="power-readout">---</span></p>
-        <p>Life Support: <span id="life-readout">---</span></p>
-        <p>Lights: <span id="lights-readout">---</span></p>
+    <!-- Systems Status -->
+    <section id="systems-status">
+        <h2>Systems Status</h2>
+        <p>Hull: <span class="readout" id="readout-hull">---</span>%</p>
+        <p>Power: <span class="readout" id="readout-power">---</span></p>
+        <p>Life Support: <span class="readout" id="readout-life">---</span></p>
+        <p>Lights: <span class="readout" id="readout-lights">---</span></p>
+        <p>Radio: <span class="readout" id="readout-radio">---</span></p>
+        <p>Sonar: <span class="readout" id="readout-sonar">---</span></p>
     </section>
 
-    <section id="communications">
-        <h2>Communications</h2>
-        <p>Radio: <span id="radio-readout">---</span></p>
-        <p>Sonar: <span id="sonar-readout">---</span></p>
-    </section>
-
-    <!-- Java Script -->
     <script>
-    // ========================================
-    // MODEL - The Ship's Central Computer
-    // ========================================
-
-    const ShipModel = {
-        speed: 15,
-        course: 270,
-        depth: 1000,
-        hullIntegrity: 100,
-        power: true,
-        lifeSupport: true,
-        lightsOn: false,
-        sonarOn: false,
-        radioOn: true,
-        viewMode: 'external',
+        // ========================================
+        // MODEL - Ship State
+        // ========================================
         
-        slowDown: function(knots) {
-            this.speed -= knots;
-            if (this.speed < -15) {
-                this.speed = -15;
-                console.log(`We are at full aft speed Sir!`);
+        const Ship = {
+            speed: 15,
+            heading: 270,
+            depth: 1000,
+            hullIntegrity: 100,
+            power: true,
+            lifeSupport: true,
+            lights: false,
+            sonar: false,
+            radio: true,
+            displayMode: 'external',
+            
+            adjustSpeed(delta) {
+                this.speed += delta;
+                if (this.speed < -15) this.speed = -15;
+                if (this.speed > 160) this.speed = 160;
+                console.log(`Speed: ${this.speed} knots`);
+            },
+            
+            adjustDepth(delta) {
+                this.depth += delta;
+                if (this.depth < 0) {
+                    this.depth = 0;
+                    console.log('Surfaced!');
+                }
+                if (this.depth > 2400) {
+                    console.log(`WARNING: Past crush depth by ${this.depth - 2400}m`);
+                    this.hullIntegrity -= 10;
+                }
+                console.log(`Depth: ${this.depth}m`);
+            },
+            
+            toggleLights() {
+                this.lights = !this.lights;
+                console.log(`Lights: ${this.lights ? 'ON' : 'OFF'}`);
+            },
+            
+            toggleSonar() {
+                this.sonar = !this.sonar;
+                console.log(`Sonar: ${this.sonar ? 'ACTIVE' : 'STANDBY'}`);
+            },
+            
+            setDisplayMode(mode) {
+                this.displayMode = mode;
+                console.log(`Display mode: ${mode.toUpperCase()}`);
             }
-            console.log(`Make my speed ${this.speed} knots, aye Sir`);
-        },
-
-        speedUp: function(knots) {
-            this.speed += knots;
-            if (this.speed > 160) {
-                this.speed = 160;
-                console.log(`We are at maximum forward speed Sir!`);
-            }
-            console.log(`Make my speed ${this.speed} knots, aye Sir`);
-        },
-
-        dive: function(meters) {
-            this.depth += meters;
-            if (this.depth > 2400) {
-                console.log(`We are past crush depth by ${this.depth - 2400} meters Sir!`);
-                this.hullIntegrity -= 10;
-            }
-            console.log(`Make my depth ${this.depth}m, aye Sir`);
-        },
+        };
         
-        rise: function(meters) {
-            this.depth -= meters;
-            if (this.depth < 0) {
-                this.depth = 0;
-                console.log(`We have surfaced Sir!`);
-            }
-            console.log(`Make my depth ${this.depth}m, aye Sir`);
-        },
+        // ========================================
+        // VIEW - Display Manager
+        // ========================================
         
-        toggleLights: function() {
-            this.lightsOn = !this.lightsOn;
-            console.log(`Lights: ${this.lightsOn ? 'ON' : 'OFF'}`);
-        },
-        
-        toggleSonar: function() {
-            this.sonarOn = !this.sonarOn;
-            console.log(`Sonar: ${this.sonarOn ? 'SCANNING' : 'STANDBY'}`);
-        },
-        
-        setViewMode: function(mode) {
-            this.viewMode = mode;
-            console.log(`Display mode: ${mode.toUpperCase()}`);
-        },
-        
-        getStatus: function() {
-            return {
-                speed: this.speed,
-                course: this.course,
-                depth: this.depth,
-                hullIntegrity: this.hullIntegrity,
-                power: this.power,
-                lifeSupport: this.lifeSupport,
-                lightsOn: this.lightsOn,
-                sonarOn: this.sonarOn,
-                radioOn: this.radioOn,
-                viewMode: this.viewMode
-            };
-        }
-    };
-
-    // ========================================
-    // VIEW - Display Updates
-    // ========================================
-
-    const ShipView = {
-        elements: {
-            viewportContent: document.getElementById('viewport-content'),
-            viewport: document.getElementById('viewport'),
-            modeDisplay: document.getElementById('mode-display'),
-            lightsBtn: document.getElementById('lights-btn'),
-            sonarBtn: document.getElementById('sonar-btn')
-        },
-        
-        updateAll: function() {
-            this.updateViewportContent();
-            this.updateInfoPanels();
-            this.updateButtons();
-        },
-        
-        updateViewportContent: function() {
-            const status = ShipModel.getStatus();
+        const Display = {
+            // Cache DOM elements
+            screen: document.getElementById('main-screen'),
+            screenContent: document.getElementById('main-screen-content'),
             
-            // Update mode display
-            this.elements.modeDisplay.textContent = status.viewMode.toUpperCase();
+            updateAll() {
+                this.updateScreen();
+                this.updateReadouts();
+                this.updateButtons();
+            },
             
-            // Change viewport background based on lights
-            this.elements.viewport.style.backgroundColor = 
-                status.lightsOn ? "#1a3a52" : "#000814";
-            
-            // Render different content based on view mode
-            switch(status.viewMode) {
-                case 'external':
-                    this.renderExternalView(status);
-                    break;
-                case 'pfd':
-                    this.renderPFDView(status);
-                    break;
-                case 'communications':
-                    this.renderCommsView(status);
-                    break;
-                case 'navigation':
-                    this.renderNavView(status);
-                    break;
-            }
-        },
-        
-        renderExternalView: function(status) {
-            this.elements.viewportContent.innerHTML = `
-                <div class="external-view">
-                    <p>🌊 EXTERNAL VIEW 🌊</p>
-                    <p>Deep ocean ahead</p>
-                    <p>Visibility: ${status.lightsOn ? 'Good (Lights ON)' : 'Limited (Lights OFF)'}</p>
-                    <p>Current Depth: ${status.depth}m</p>
-                    <p>Speed: ${status.speed} knots</p>
-                </div>
-            `;
-        },
-        
-        renderPFDView: function(status) {
-            // Create PFD canvases inside viewport
-            this.elements.viewportContent.innerHTML = `
-                <div class="pfd-container">
-                    <div>
-                        <h3>SPEED</h3>
-                        <canvas id="speed-tape" width="100" height="400"></canvas>
-                    </div>
-                    <div>
-                        <h3>HORIZON</h3>
-                        <canvas id="horizon" width="300" height="400"></canvas>
-                    </div>
-                    <div>
-                        <h3>DEPTH</h3>
-                        <canvas id="depth-tape" width="100" height="400"></canvas>
-                    </div>
-                </div>
-            `;
-            
-            // Re-initialize instruments with new canvas elements
-            Instruments.init();
-            Instruments.updateAll();
-        },
-        
-        renderCommsView: function(status) {
-            this.elements.viewportContent.innerHTML = `
-                <div class="external-view">
-                    <h3>COMMUNICATIONS DISPLAY</h3>
-                    <p>Radio: ${status.radioOn ? 'ACTIVE' : 'OFFLINE'}</p>
-                    <p>Sonar: ${status.sonarOn ? 'SCANNING...' : 'STANDBY'}</p>
-                    <p style="margin-top: 20px;">[Message log to be implemented]</p>
-                </div>
-            `;
-        },
-        
-        renderNavView: function(status) {
-            this.elements.viewportContent.innerHTML = `
-                <div class="external-view">
-                    <h3>NAVIGATION DISPLAY</h3>
-                    <p>Course: ${status.course}°</p>
-                    <p>Position: [GPS coordinates]</p>
-                    <p style="margin-top: 20px;">[Navigation map to be implemented]</p>
-                </div>
-            `;
-        },
-        
-        updateInfoPanels: function() {
-            const status = ShipModel.getStatus();
-            
-            // Update readouts
-            document.getElementById('speed-readout').textContent = status.speed;
-            document.getElementById('course-readout').textContent = status.course;
-            document.getElementById('depth-readout').textContent = status.depth;
-            document.getElementById('hull-readout').textContent = status.hullIntegrity;
-            document.getElementById('power-readout').textContent = status.power ? 'ONLINE' : 'OFFLINE';
-            document.getElementById('life-readout').textContent = status.lifeSupport ? 'OPTIMAL' : 'CRITICAL';
-            document.getElementById('lights-readout').textContent = status.lightsOn ? 'ON' : 'OFF';
-            document.getElementById('radio-readout').textContent = status.radioOn ? 'ACTIVE' : 'OFFLINE';
-            document.getElementById('sonar-readout').textContent = status.sonarOn ? 'SCANNING' : 'STANDBY';
-        },
-        
-        updateButtons: function() {
-            const status = ShipModel.getStatus();
-            
-            // Update display selector buttons
-            document.querySelectorAll('#display-selector button').forEach(btn => {
-                btn.classList.remove('active-display');
-            });
-            
-            const activeBtn = {
-                'external': 'external-btn',
-                'pfd': 'pfd-btn',
-                'communications': 'comms-btn',
-                'navigation': 'nav-btn'
-            }[status.viewMode];
-            
-            if (activeBtn) {
-                document.getElementById(activeBtn).classList.add('active-display');
-            }
-            
-            // Update control buttons
-            if (status.lightsOn) {
-                this.elements.lightsBtn.style.backgroundColor = "#00ff88";
-                this.elements.lightsBtn.style.color = "#0a0e27";
-            } else {
-                this.elements.lightsBtn.style.backgroundColor = "#1a4d2e";
-                this.elements.lightsBtn.style.color = "#00ff88";
-            }
-            
-            if (status.sonarOn) {
-                this.elements.sonarBtn.style.backgroundColor = "#00ff88";
-                this.elements.sonarBtn.style.color = "#0a0e27";
-            } else {
-                this.elements.sonarBtn.style.backgroundColor = "#1a4d2e";
-                this.elements.sonarBtn.style.color = "#00ff88";
-            }
-        }
-    };
-
-    // ========================================
-    // INSTRUMENTS - Visual Displays
-    // ========================================
-
-    const Instruments = {
-        speedTapeCtx: null,
-        depthTapeCtx: null,
-        horizonCtx: null,
-        
-        init: function() {
-            // Get fresh canvas references
-            const speedCanvas = document.getElementById('speed-tape');
-            const depthCanvas = document.getElementById('depth-tape');
-            const horizonCanvas = document.getElementById('horizon');
-            
-            if (speedCanvas) this.speedTapeCtx = speedCanvas.getContext('2d');
-            if (depthCanvas) this.depthTapeCtx = depthCanvas.getContext('2d');
-            if (horizonCanvas) this.horizonCtx = horizonCanvas.getContext('2d');
-        },
-        
-        drawSpeedTape: function(speed) {
-            if (!this.speedTapeCtx) return;
-            
-            const canvas = this.speedTapeCtx.canvas;
-            const ctx = this.speedTapeCtx;
-            const width = canvas.width;
-            const height = canvas.height;
-            const centerY = height / 2;
-            
-            ctx.clearRect(0, 0, width, height);
-            ctx.fillStyle = '#0a0e27';
-            ctx.fillRect(0, 0, width, height);
-            
-            ctx.fillStyle = '#00ffff';
-            ctx.strokeStyle = '#00ffff';
-            ctx.font = '16px Courier New';
-            ctx.textAlign = 'right';
-            ctx.lineWidth = 1;
-            
-            const pixelsPerKnot = 8;
-            const graduationInterval = 5;
-            
-            for (let spd = Math.floor(speed / graduationInterval) * graduationInterval - 30; 
-                spd <= speed + 30; 
-                spd += graduationInterval) {
+            updateScreen() {
+                // Change screen background based on lights
+                this.screen.style.backgroundColor = Ship.lights ? '#1a3a52' : '#001529';
                 
-                const y = centerY - (spd - speed) * pixelsPerKnot;
+                // Render content based on display mode
+                switch(Ship.displayMode) {
+                    case 'external':
+                        this.renderExternal();
+                        break;
+                    case 'pfd':
+                        this.renderPFD();
+                        break;
+                    case 'comms':
+                        this.renderComms();
+                        break;
+                    case 'nav':
+                        this.renderNav();
+                        break;
+                }
+            },
+            
+            renderExternal() {
+                this.screenContent.innerHTML = `
+                    <div class="screen-external">
+                        <p style="font-size: 24px; color: var(--primary-green);">⚓ EXTERNAL VIEW ⚓</p>
+                        <p style="margin-top: 30px;">Ocean conditions: Normal</p>
+                        <p>Visibility: ${Ship.lights ? 'Good (Lights ON)' : 'Limited (Lights OFF)'}</p>
+                        <p style="margin-top: 20px; font-size: 18px;">Depth: ${Ship.depth}m</p>
+                        <p>Speed: ${Ship.speed} knots</p>
+                        <p>Heading: ${Ship.heading}°</p>
+                    </div>
+                `;
+            },
+            
+            renderPFD() {
+                this.screenContent.innerHTML = `
+                    <div class="pfd-display">
+                        <div class="pfd-instrument">
+                            <h3>SPEED</h3>
+                            <canvas id="canvas-speed" width="100" height="300"></canvas>
+                        </div>
+                        <div class="pfd-instrument">
+                            <h3>ARTIFICIAL HORIZON</h3>
+                            <canvas id="canvas-horizon" width="300" height="300"></canvas>
+                        </div>
+                        <div class="pfd-instrument">
+                            <h3>DEPTH</h3>
+                            <canvas id="canvas-depth" width="100" height="300"></canvas>
+                        </div>
+                    </div>
+                `;
                 
-                if (y > 0 && y < height) {
-                    ctx.beginPath();
-                    ctx.moveTo(width - 15, y);
-                    ctx.lineTo(width - 5, y);
-                    ctx.stroke();
-                    
-                    if (spd % 10 === 0) {
-                        ctx.fillText(spd.toString(), width - 20, y + 5);
+                // Initialize instruments
+                Instruments.init();
+                Instruments.drawAll();
+            },
+            
+            renderComms() {
+                this.screenContent.innerHTML = `
+                    <div class="screen-external">
+                        <h3 style="font-size: 20px;">COMMUNICATIONS</h3>
+                        <p style="margin-top: 20px;">Radio: ${Ship.radio ? 'ACTIVE' : 'OFFLINE'}</p>
+                        <p>Sonar: ${Ship.sonar ? 'SCANNING' : 'STANDBY'}</p>
+                        <p style="margin-top: 30px; color: var(--text-gray);">[Message log - To be implemented]</p>
+                    </div>
+                `;
+            },
+            
+            renderNav() {
+                this.screenContent.innerHTML = `
+                    <div class="screen-external">
+                        <h3 style="font-size: 20px;">NAVIGATION</h3>
+                        <p style="margin-top: 20px;">Heading: ${Ship.heading}°</p>
+                        <p>Position: 34°N 118°W</p>
+                        <p style="margin-top: 30px; color: var(--text-gray);">[Navigation map - To be implemented]</p>
+                    </div>
+                `;
+            },
+            
+            updateReadouts() {
+                document.getElementById('readout-speed').textContent = Ship.speed;
+                document.getElementById('readout-heading').textContent = Ship.heading;
+                document.getElementById('readout-depth').textContent = Ship.depth;
+                document.getElementById('readout-hull').textContent = Ship.hullIntegrity;
+                document.getElementById('readout-power').textContent = Ship.power ? 'ONLINE' : 'OFFLINE';
+                document.getElementById('readout-life').textContent = Ship.lifeSupport ? 'OPTIMAL' : 'CRITICAL';
+                document.getElementById('readout-lights').textContent = Ship.lights ? 'ON' : 'OFF';
+                document.getElementById('readout-radio').textContent = Ship.radio ? 'ACTIVE' : 'OFFLINE';
+                document.getElementById('readout-sonar').textContent = Ship.sonar ? 'ACTIVE' : 'STANDBY';
+            },
+            
+            updateButtons() {
+                // Display mode buttons
+                document.querySelectorAll('#display-selector button').forEach(btn => {
+                    btn.classList.remove('active');
+                });
+                
+                const modeButtons = {
+                    'external': 'btn-external',
+                    'pfd': 'btn-pfd',
+                    'comms': 'btn-comms',
+                    'nav': 'btn-nav'
+                };
+                
+                const activeBtn = document.getElementById(modeButtons[Ship.displayMode]);
+                if (activeBtn) activeBtn.classList.add('active');
+                
+                // Control buttons
+                document.getElementById('btn-lights').classList.toggle('active', Ship.lights);
+                document.getElementById('btn-sonar').classList.toggle('active', Ship.sonar);
+            }
+        };
+        
+        // ========================================
+        // INSTRUMENTS - PFD Canvas Drawings
+        // ========================================
+        
+        const Instruments = {
+            speedCtx: null,
+            depthCtx: null,
+            horizonCtx: null,
+            
+            init() {
+                const speedCanvas = document.getElementById('canvas-speed');
+                const depthCanvas = document.getElementById('canvas-depth');
+                const horizonCanvas = document.getElementById('canvas-horizon');
+                
+                if (speedCanvas) this.speedCtx = speedCanvas.getContext('2d');
+                if (depthCanvas) this.depthCtx = depthCanvas.getContext('2d');
+                if (horizonCanvas) this.horizonCtx = horizonCanvas.getContext('2d');
+            },
+            
+            drawAll() {
+                this.drawSpeedTape();
+                this.drawDepthTape();
+                this.drawHorizon();
+            },
+            
+            drawSpeedTape() {
+                if (!this.speedCtx) return;
+                
+                const ctx = this.speedCtx;
+                const canvas = ctx.canvas;
+                const w = canvas.width;
+                const h = canvas.height;
+                const centerY = h / 2;
+                
+                ctx.clearRect(0, 0, w, h);
+                ctx.fillStyle = '#001529';
+                ctx.fillRect(0, 0, w, h);
+                
+                // Draw tape
+                ctx.strokeStyle = '#64ffda';
+                ctx.fillStyle = '#64ffda';
+                ctx.font = '14px Courier New';
+                ctx.textAlign = 'right';
+                
+                const pixelsPerKnot = 6;
+                for (let spd = Ship.speed - 30; spd <= Ship.speed + 30; spd += 5) {
+                    const y = centerY - (spd - Ship.speed) * pixelsPerKnot;
+                    if (y > 10 && y < h - 10) {
+                        ctx.beginPath();
+                        ctx.moveTo(w - 15, y);
+                        ctx.lineTo(w - 5, y);
+                        ctx.stroke();
+                        
+                        if (spd % 10 === 0) {
+                            ctx.fillText(spd, w - 18, y + 4);
+                        }
                     }
                 }
-            }
-            
-            ctx.fillStyle = '#1a1f3a';
-            ctx.fillRect(0, centerY - 20, width, 40);
-            ctx.strokeStyle = '#00ff88';
-            ctx.lineWidth = 2;
-            ctx.strokeRect(0, centerY - 20, width, 40);
-            
-            ctx.fillStyle = speed < 0 ? '#ff6600' : '#00ff88';
-            ctx.font = 'bold 20px Courier New';
-            ctx.textAlign = 'center';
-            ctx.fillText(speed.toFixed(0), width / 2, centerY + 7);
-            
-            ctx.fillStyle = '#00ff88';
-            ctx.font = '12px Courier New';
-            ctx.fillText('SPD', width / 2, 15);
-        },
-        
-        drawDepthTape: function(depth) {
-            if (!this.depthTapeCtx) return;
-            
-            const canvas = this.depthTapeCtx.canvas;
-            const ctx = this.depthTapeCtx;
-            const width = canvas.width;
-            const height = canvas.height;
-            const centerY = height / 2;
-            
-            ctx.clearRect(0, 0, width, height);
-            ctx.fillStyle = '#0a0e27';
-            ctx.fillRect(0, 0, width, height);
-            
-            ctx.fillStyle = '#00ffff';
-            ctx.strokeStyle = '#00ffff';
-            ctx.font = '16px Courier New';
-            ctx.textAlign = 'left';
-            ctx.lineWidth = 1;
-            
-            const pixelsPerMeter = 0.08;
-            const graduationInterval = 100;
-            
-            for (let d = Math.floor(depth / graduationInterval) * graduationInterval - 500; 
-                d <= depth + 500; 
-                d += graduationInterval) {
                 
-                if (d < 0) continue;
+                // Current value box
+                ctx.fillStyle = '#112240';
+                ctx.fillRect(0, centerY - 18, w, 36);
+                ctx.strokeStyle = '#00ff88';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(0, centerY - 18, w, 36);
                 
-                const y = centerY + (d - depth) * pixelsPerMeter;
+                ctx.fillStyle = Ship.speed < 0 ? '#ff6600' : '#00ff88';
+                ctx.font = 'bold 18px Courier New';
+                ctx.textAlign = 'center';
+                ctx.fillText(Ship.speed, w / 2, centerY + 6);
+            },
+            
+            drawDepthTape() {
+                if (!this.depthCtx) return;
                 
-                if (y > 0 && y < height) {
-                    ctx.beginPath();
-                    ctx.moveTo(5, y);
-                    ctx.lineTo(15, y);
-                    ctx.stroke();
-                    
-                    if (d % 200 === 0) {
-                        ctx.fillText(d.toString(), 20, y + 5);
+                const ctx = this.depthCtx;
+                const canvas = ctx.canvas;
+                const w = canvas.width;
+                const h = canvas.height;
+                const centerY = h / 2;
+                
+                ctx.clearRect(0, 0, w, h);
+                ctx.fillStyle = '#001529';
+                ctx.fillRect(0, 0, w, h);
+                
+                // Draw tape
+                ctx.strokeStyle = '#64ffda';
+                ctx.fillStyle = '#64ffda';
+                ctx.font = '14px Courier New';
+                ctx.textAlign = 'left';
+                
+                const pixelsPerMeter = 0.06;
+                for (let d = Ship.depth - 500; d <= Ship.depth + 500; d += 100) {
+                    if (d < 0) continue;
+                    const y = centerY + (d - Ship.depth) * pixelsPerMeter;
+                    if (y > 10 && y < h - 10) {
+                        ctx.beginPath();
+                        ctx.moveTo(5, y);
+                        ctx.lineTo(15, y);
+                        ctx.stroke();
+                        
+                        if (d % 200 === 0) {
+                            ctx.fillText(d, 18, y + 4);
+                        }
                     }
                 }
-            }
+                
+                // Current value box
+                ctx.fillStyle = '#112240';
+                ctx.fillRect(0, centerY - 18, w, 36);
+                ctx.strokeStyle = '#00ff88';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(0, centerY - 18, w, 36);
+                
+                ctx.fillStyle = '#00ff88';
+                ctx.font = 'bold 18px Courier New';
+                ctx.textAlign = 'center';
+                ctx.fillText(Ship.depth, w / 2, centerY + 6);
+            },
             
-            ctx.fillStyle = '#1a1f3a';
-            ctx.fillRect(0, centerY - 20, width, 40);
-            ctx.strokeStyle = '#00ff88';
-            ctx.lineWidth = 2;
-            ctx.strokeRect(0, centerY - 20, width, 40);
-            
-            ctx.fillStyle = '#00ff88';
-            ctx.font = 'bold 20px Courier New';
-            ctx.textAlign = 'center';
-            ctx.fillText(depth.toFixed(0), width / 2, centerY + 7);
-            
-            ctx.fillStyle = '#00ff88';
-            ctx.font = '12px Courier New';
-            ctx.fillText('DEPTH', width / 2, 15);
-        },
-        
-        drawHorizon: function(depth) {
-            if (!this.horizonCtx) return;
-            
-            const canvas = this.horizonCtx.canvas;
-            const ctx = this.horizonCtx;
-            const centerX = canvas.width / 2;
-            const centerY = canvas.height / 2;
-            
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-            
-            const pitchOffset = Math.sin(Date.now() / 1000) * 20;
-            
-            ctx.fillStyle = '#001a33';
-            ctx.fillRect(0, 0, canvas.width, centerY + pitchOffset);
-            
-            ctx.fillStyle = '#000a1a';
-            ctx.fillRect(0, centerY + pitchOffset, canvas.width, canvas.height);
-            
-            ctx.strokeStyle = '#00ffff';
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.moveTo(0, centerY + pitchOffset);
-            ctx.lineTo(canvas.width, centerY + pitchOffset);
-            ctx.stroke();
-            
-            ctx.strokeStyle = '#00ffff';
-            ctx.lineWidth = 1;
-            ctx.font = '12px Courier New';
-            ctx.fillStyle = '#00ffff';
-            
-            for (let angle = -30; angle <= 30; angle += 10) {
-                if (angle === 0) continue;
-                const y = centerY + pitchOffset - angle * 3;
-                if (y > 20 && y < canvas.height - 20) {
-                    ctx.beginPath();
-                    ctx.moveTo(centerX - 50, y);
-                    ctx.lineTo(centerX + 50, y);
-                    ctx.stroke();
-                    
-                    ctx.textAlign = 'right';
-                    ctx.fillText(angle + '°', centerX - 55, y + 4);
-                    ctx.textAlign = 'left';
-                    ctx.fillText(angle + '°', centerX + 55, y + 4);
+            drawHorizon() {
+                if (!this.horizonCtx) return;
+                
+                const ctx = this.horizonCtx;
+                const canvas = ctx.canvas;
+                const centerX = canvas.width / 2;
+                const centerY = canvas.height / 2;
+                
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                
+                // Simulated pitch
+                const pitch = Math.sin(Date.now() / 1500) * 15;
+                
+                // Sky
+                ctx.fillStyle = '#001a33';
+                ctx.fillRect(0, 0, canvas.width, centerY + pitch);
+                
+                // Water
+                ctx.fillStyle = '#000a1a';
+                ctx.fillRect(0, centerY + pitch, canvas.width, canvas.height);
+                
+                // Horizon line
+                ctx.strokeStyle = '#64ffda';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(0, centerY + pitch);
+                ctx.lineTo(canvas.width, centerY + pitch);
+                ctx.stroke();
+                
+                // Pitch ladder
+                ctx.strokeStyle = '#64ffda';
+                ctx.lineWidth = 1;
+                ctx.font = '11px Courier New';
+                ctx.fillStyle = '#64ffda';
+                
+                for (let angle = -20; angle <= 20; angle += 10) {
+                    if (angle === 0) continue;
+                    const y = centerY + pitch - angle * 2.5;
+                    if (y > 20 && y < canvas.height - 20) {
+                        ctx.beginPath();
+                        ctx.moveTo(centerX - 40, y);
+                        ctx.lineTo(centerX + 40, y);
+                        ctx.stroke();
+                        
+                        ctx.textAlign = 'right';
+                        ctx.fillText(angle + '°', centerX - 45, y + 4);
+                        ctx.textAlign = 'left';
+                        ctx.fillText(angle + '°', centerX + 45, y + 4);
+                    }
                 }
+                
+                // Aircraft symbol
+                ctx.strokeStyle = '#00ff88';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(centerX - 50, centerY);
+                ctx.lineTo(centerX - 10, centerY);
+                ctx.moveTo(centerX + 10, centerY);
+                ctx.lineTo(centerX + 50, centerY);
+                ctx.stroke();
+                
+                ctx.fillStyle = '#00ff88';
+                ctx.beginPath();
+                ctx.arc(centerX, centerY, 3, 0, Math.PI * 2);
+                ctx.fill();
             }
-            
-            ctx.strokeStyle = '#00ff88';
-            ctx.lineWidth = 3;
-            ctx.beginPath();
-            ctx.moveTo(centerX - 60, centerY);
-            ctx.lineTo(centerX - 15, centerY);
-            ctx.moveTo(centerX + 15, centerY);
-            ctx.lineTo(centerX + 60, centerY);
-            ctx.stroke();
-            
-            ctx.fillStyle = '#00ff88';
-            ctx.beginPath();
-            ctx.arc(centerX, centerY, 4, 0, Math.PI * 2);
-            ctx.fill();
-            
-            ctx.fillStyle = '#00ff88';
-            ctx.font = 'bold 14px Courier New';
-            ctx.textAlign = 'center';
-            ctx.fillText('NAV DIR', centerX, 25);
-        },
+        };
         
-        updateAll: function() {
-            const status = ShipModel.getStatus();
-            this.drawSpeedTape(status.speed);
-            this.drawDepthTape(status.depth);
-            this.drawHorizon(status.depth);
+        // ========================================
+        // CONTROLLER - Event Handlers
+        // ========================================
+        
+        const Controls = {
+            init() {
+                // Flight controls
+                document.getElementById('btn-speed-dec').onclick = () => {
+                    Ship.adjustSpeed(-5);
+                    Display.updateAll();
+                };
+                
+                document.getElementById('btn-speed-inc').onclick = () => {
+                    Ship.adjustSpeed(5);
+                    Display.updateAll();
+                };
+                
+                document.getElementById('btn-dive').onclick = () => {
+                    Ship.adjustDepth(100);
+                    Display.updateAll();
+                };
+                
+                document.getElementById('btn-rise').onclick = () => {
+                    Ship.adjustDepth(-100);
+                    Display.updateAll();
+                };
+                
+                document.getElementById('btn-lights').onclick = () => {
+                    Ship.toggleLights();
+                    Display.updateAll();
+                };
+                
+                document.getElementById('btn-sonar').onclick = () => {
+                    Ship.toggleSonar();
+                    Display.updateAll();
+                };
+                
+                // Display mode buttons
+                document.getElementById('btn-external').onclick = () => {
+                    Ship.setDisplayMode('external');
+                    Display.updateAll();
+                };
+                
+                document.getElementById('btn-pfd').onclick = () => {
+                    Ship.setDisplayMode('pfd');
+                    Display.updateAll();
+                };
+                
+                document.getElementById('btn-comms').onclick = () => {
+                    Ship.setDisplayMode('comms');
+                    Display.updateAll();
+                };
+                
+                document.getElementById('btn-nav').onclick = () => {
+                    Ship.setDisplayMode('nav');
+                    Display.updateAll();
+                };
+                
+                // Initial render
+                Display.updateAll();
+            }
+        };
+        
+        // ========================================
+        // MISSION CLOCK
+        // ========================================
+        
+        function updateClock() {
+            const now = new Date();
+            const time = [now.getHours(), now.getMinutes(), now.getSeconds()]
+                .map(n => String(n).padStart(2, '0'))
+                .join(':');
+            document.getElementById('mission-clock').textContent = 'Mission Time: ' + time;
         }
-    };
-
-    // ========================================
-    // CONTROLLER - Button Handlers
-    // ========================================
-
-    const ShipController = {
-        init: function() {
-            // Control buttons
-            document.getElementById('decSpd-btn').addEventListener('click', () => {
-                ShipModel.slowDown(5);
-                ShipView.updateAll();
-            });
-            
-            document.getElementById('incSpd-btn').addEventListener('click', () => {
-                ShipModel.speedUp(5);
-                ShipView.updateAll();
-            });
-            
-            document.getElementById('dive-btn').addEventListener('click', () => {
-                ShipModel.dive(100);
-                ShipView.updateAll();
-            });
-            
-            document.getElementById('rise-btn').addEventListener('click', () => {
-                ShipModel.rise(100);
-                ShipView.updateAll();
-            });
-            
-            document.getElementById('lights-btn').addEventListener('click', () => {
-                ShipModel.toggleLights();
-                ShipView.updateAll();
-            });
-            
-            document.getElementById('sonar-btn').addEventListener('click', () => {
-                ShipModel.toggleSonar();
-                ShipView.updateAll();
-            });
-            
-            // Display selector buttons
-            document.getElementById('external-btn').addEventListener('click', () => {
-                ShipModel.setViewMode('external');
-                ShipView.updateAll();
-            });
-            
-            document.getElementById('pfd-btn').addEventListener('click', () => {
-                ShipModel.setViewMode('pfd');
-                ShipView.updateAll();
-            });
-            
-            document.getElementById('comms-btn').addEventListener('click', () => {
-                ShipModel.setViewMode('communications');
-                ShipView.updateAll();
-            });
-            
-            document.getElementById('nav-btn').addEventListener('click', () => {
-                ShipModel.setViewMode('navigation');
-                ShipView.updateAll();
-            });
-            
-            ShipView.updateAll();
-        }
-    };
-
-    // ========================================
-    // MISSION CLOCK
-    // ========================================
-
-    function updateClock() {
-        const now = new Date();
-        const hours = String(now.getHours()).padStart(2, '0');
-        const minutes = String(now.getMinutes()).padStart(2, '0');
-        const seconds = String(now.getSeconds()).padStart(2, '0');
-        document.getElementById('mission-clock').textContent = 
-            'Mission Time: ' + hours + ':' + minutes + ':' + seconds;
-    }
-    setInterval(updateClock, 1000);
-    updateClock();
-
-    // ========================================
-    // START THE SUBMARINE!
-    // ========================================
-
-    ShipController.init();
-
-    // Animate horizon when in PFD mode
-    setInterval(() => {
-        if (ShipModel.viewMode === 'pfd' && Instruments.horizonCtx) {
-            Instruments.drawHorizon(ShipModel.depth);
-        }
-    }, 50);
+        setInterval(updateClock, 1000);
+        updateClock();
+        
+        // ========================================
+        // INITIALIZE
+        // ========================================
+        
+        Controls.init();
+        
+        // Animate horizon in PFD mode
+        setInterval(() => {
+            if (Ship.displayMode === 'pfd' && Instruments.horizonCtx) {
+                Instruments.drawHorizon();
+            }
+        }, 50);
     </script>
 </body>
 </html>
