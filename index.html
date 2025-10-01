@@ -103,6 +103,79 @@
             border-color: var(--primary-green);
         }
 
+        /* Autopilot Control Panel Styles */
+        .autopilot-control {
+            text-align: center;
+        }
+
+        .ap-display {
+            background-color: #000;
+            color: #00ff88;
+            font-family: 'Courier New', monospace;
+            font-size: 24px;
+            font-weight: bold;
+            padding: 10px;
+            border: 2px solid var(--primary-cyan);
+            border-radius: 4px;
+            margin-bottom: 10px;
+            text-align: center;
+            min-width: 80px;
+            letter-spacing: 2px;
+        }
+
+        .ap-dial {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            background: linear-gradient(145deg, #1a1f3a, #0a0e27);
+            border: 3px solid var(--primary-cyan);
+            margin: 0 auto;
+            position: relative;
+            cursor: pointer;
+            box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.5);
+            transition: box-shadow 0.2s;
+        }
+
+        .ap-dial:hover {
+            box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.5), 0 0 15px var(--button-active);
+        }
+
+        .ap-dial:active {
+            transform: scale(0.98);
+        }
+
+        .dial-marker {
+            position: absolute;
+            top: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 3px;
+            height: 25px;
+            background-color: var(--primary-cyan);
+            border-radius: 2px;
+        }
+
+        /* Left/Right hover zones (invisible) */
+        .ap-dial::before,
+        .ap-dial::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            width: 50%;
+            height: 100%;
+            cursor: pointer;
+        }
+
+        .ap-dial::before {
+            left: 0;
+            border-radius: 50% 0 0 50%;
+        }
+
+        .ap-dial::after {
+            right: 0;
+            border-radius: 0 50% 50% 0;
+        }
+
         /* Main display screen */
         #main-screen {
             background-color: var(--screen-bg);
@@ -203,7 +276,48 @@
         <div id="main-screen-content"></div>
     </section>
 
-    <!-- Display Mode Selector -->
+    <!-- Autopilot Control Panel -->
+    <section id="control-panel">
+        <h2>Helm Control Panel</h2>
+        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; max-width: 600px; margin: 0 auto;">
+            
+            <!-- Speed Control -->
+            <div class="autopilot-control">
+                <div class="ap-display" id="ap-speed-display">015</div>
+                <div class="ap-dial" id="ap-speed-dial" data-type="speed">
+                    <div class="dial-marker"></div>
+                </div>
+                <p style="text-align: center; margin-top: 5px; font-size: 12px;">SPEED</p>
+            </div>
+            
+            <!-- Heading Control -->
+            <div class="autopilot-control">
+                <div class="ap-display" id="ap-heading-display">270</div>
+                <div class="ap-dial" id="ap-heading-dial" data-type="heading">
+                    <div class="dial-marker"></div>
+                </div>
+                <p style="text-align: center; margin-top: 5px; font-size: 12px;">HEADING</p>
+            </div>
+            
+            <!-- Depth Control -->
+            <div class="autopilot-control">
+                <div class="ap-display" id="ap-depth-display">1000</div>
+                <div class="ap-dial" id="ap-depth-dial" data-type="depth">
+                    <div class="dial-marker"></div>
+                </div>
+                <p style="text-align: center; margin-top: 5px; font-size: 12px;">DEPTH</p>
+            </div>
+            
+        </div>
+        
+        <!-- System Buttons -->
+        <div style="text-align: center; margin-top: 20px;">
+            <button id="btn-lights">Lights</button>
+            <button id="btn-sonar">Sonar</button>
+        </div>
+    </section>
+
+    <!-- Display Mode Selector (move this AFTER control panel) -->
     <section id="display-selector">
         <h2>Display Mode</h2>
         <button id="btn-external">External</button>
@@ -212,19 +326,6 @@
         <button id="btn-comms">Comms</button>
         <button id="btn-sensors">Sensors</button>
         <button id="btn-engineering">Engineering</button>
-    </section>
-
-    <!-- Control Panel -->
-    <section id="control-panel">
-        <h2 style="grid-column: 1 / -1;">Helm Controls</h2>
-        <button id="btn-speed-dec">Speed -5</button>
-        <button id="btn-speed-inc">Speed +5</button>
-        <button id="btn-heading-left">Turn Left</button>
-        <button id="btn-heading-right">Turn Right</button>
-        <button id="btn-dive">Dive</button>
-        <button id="btn-rise">Rise</button>
-        <button id="btn-lights">Lights</button>
-        <button id="btn-sonar">Sonar</button>
     </section>
 
     <script>
@@ -951,44 +1052,118 @@
         };
         
         // ========================================
+        // AUTOPILOT CONTROLS
+        // ========================================
+
+        const Autopilot = {
+            init() {
+                const speedDial = document.getElementById('ap-speed-dial');
+                const headingDial = document.getElementById('ap-heading-dial');
+                const depthDial = document.getElementById('ap-depth-dial');
+                
+                // Set up each dial
+                this.setupDial(speedDial, 'speed');
+                this.setupDial(headingDial, 'heading');
+                this.setupDial(depthDial, 'depth');
+                
+                // Initial display update
+                this.updateDisplays();
+            },
+            
+            setupDial(dial, type) {
+                if (!dial) return;
+                
+                // Mouse wheel scrolling
+                dial.addEventListener('wheel', (e) => {
+                    e.preventDefault();
+                    const delta = e.deltaY > 0 ? -1 : 1;
+                    this.adjustValue(type, delta);
+                });
+                
+                // Click on left/right half
+                dial.addEventListener('click', (e) => {
+                    const rect = dial.getBoundingClientRect();
+                    const x = e.clientX - rect.left;
+                    const centerX = rect.width / 2;
+                    
+                    if (x < centerX) {
+                        // Clicked left side - decrease
+                        this.adjustValue(type, -1);
+                    } else {
+                        // Clicked right side - increase
+                        this.adjustValue(type, 1);
+                    }
+                });
+                
+                // Visual feedback on hover
+                dial.addEventListener('mouseenter', () => {
+                    dial.style.boxShadow = 'inset 0 0 10px rgba(0, 0, 0, 0.5), 0 0 20px rgba(100, 255, 218, 0.4)';
+                });
+                
+                dial.addEventListener('mouseleave', () => {
+                    dial.style.boxShadow = 'inset 0 0 10px rgba(0, 0, 0, 0.5)';
+                });
+            },
+            
+            adjustValue(type, delta) {
+                switch(type) {
+                    case 'speed':
+                        Ship.targetSpeed += delta * 5; // 5 knots per click
+                        if (Ship.targetSpeed < -15) Ship.targetSpeed = -15;
+                        if (Ship.targetSpeed > 160) Ship.targetSpeed = 160;
+                        break;
+                        
+                    case 'heading':
+                        Ship.targetHeading += delta * 10; // 10 degrees per click
+                        if (Ship.targetHeading < 0) Ship.targetHeading += 360;
+                        if (Ship.targetHeading >= 360) Ship.targetHeading -= 360;
+                        break;
+                        
+                    case 'depth':
+                        Ship.targetDepth += delta * 100; // 100 meters per click
+                        if (Ship.targetDepth < 0) Ship.targetDepth = 0;
+                        if (Ship.targetDepth > 2400) Ship.targetDepth = 2400;
+                        break;
+                }
+                
+                this.updateDisplays();
+                
+                // Redraw PFD if active
+                if (Ship.displayMode === 'pfd') {
+                    Instruments.drawSpeedTape();
+                    Instruments.drawDepthTape();
+                    Instruments.drawHeadingTape();
+                }
+            },
+            
+            updateDisplays() {
+                // Update the LED-style displays
+                const speedDisplay = document.getElementById('ap-speed-display');
+                const headingDisplay = document.getElementById('ap-heading-display');
+                const depthDisplay = document.getElementById('ap-depth-display');
+                
+                if (speedDisplay) {
+                    speedDisplay.textContent = String(Ship.targetSpeed).padStart(3, '0');
+                }
+                if (headingDisplay) {
+                    headingDisplay.textContent = String(Ship.targetHeading).padStart(3, '0');
+                }
+                if (depthDisplay) {
+                    depthDisplay.textContent = String(Ship.targetDepth).padStart(4, '0');
+                }
+            }
+        };
+
+        // ========================================
         // CONTROLLER - Event Handlers
         // ========================================
         
         const Controls = {
             init() {
-                // Helm controls
-                document.getElementById('btn-speed-dec').onclick = () => {
-                    Ship.adjustSpeed(-5);
-                    Display.updateAll();
-                };
+                // Initialize autopilot dials
+                Autopilot.init();
                 
-                document.getElementById('btn-speed-inc').onclick = () => {
-                    Ship.adjustSpeed(5);
-                    Display.updateAll();
-                };
-
-                document.getElementById('btn-heading-left').onclick = () => {
-                    Ship.adjustHeading(-10);
-                    Display.updateAll();
-                };
-
-                document.getElementById('btn-heading-right').onclick = () => {
-                    Ship.adjustHeading(+10);
-                    Display.updateAll();
-                };
-                
-                document.getElementById('btn-dive').onclick = () => {
-                    Ship.adjustDepth(100);
-                    Display.updateAll();
-                };
-                
-                document.getElementById('btn-rise').onclick = () => {
-                    Ship.adjustDepth(-100);
-                    Display.updateAll();
-                };
-
-                // Removed set-speed-bug, set-depth-bug, set-heading-bug handlers
-                
+                // System buttons
                 document.getElementById('btn-lights').onclick = () => {
                     Ship.toggleLights();
                     Display.updateAll();
