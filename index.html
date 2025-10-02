@@ -283,7 +283,7 @@
             
             <!-- Speed Control -->
             <div class="autopilot-control">
-                <div class="ap-display" id="ap-speed-display">015</div>
+                <div class="ap-display" id="ap-speed-display">---</div>
                 <div class="ap-dial" id="ap-speed-dial" data-type="speed">
                     <div class="dial-marker"></div>
                 </div>
@@ -292,7 +292,7 @@
             
             <!-- Heading Control -->
             <div class="autopilot-control">
-                <div class="ap-display" id="ap-heading-display">270</div>
+                <div class="ap-display" id="ap-heading-display">---</div>
                 <div class="ap-dial" id="ap-heading-dial" data-type="heading">
                     <div class="dial-marker"></div>
                 </div>
@@ -301,7 +301,7 @@
             
             <!-- Depth Control -->
             <div class="autopilot-control">
-                <div class="ap-display" id="ap-depth-display">1000</div>
+                <div class="ap-display" id="ap-depth-display">----</div>
                 <div class="ap-dial" id="ap-depth-dial" data-type="depth">
                     <div class="dial-marker"></div>
                 </div>
@@ -389,8 +389,6 @@
                 this.previousHeading = this.heading;
             },
 
-            // Removed setSpeedBug, setDepthBug, setHeadingBug
-
             updateState(delta) {
                 // Simulate acceleration/deceleration toward target values
                 // Max rates per second:
@@ -464,7 +462,11 @@
             
             updateScreen() {
                 // Change screen background based on lights
+                if (Ship.displayMode === 'external') {
                 this.screen.style.backgroundColor = Ship.lights ? '#1a3a52' : '#001529';
+                } else {
+                    this.screen.style.backgroundColor = '#001529';
+                }
                 
                 // Render content based on display mode
                 switch(Ship.displayMode) {
@@ -515,8 +517,8 @@
                         </div>
                         <div class="pfd-display">
                             <div style="width: 100%; margin-bottom: 15px;">
-                                <h3>HEADING</h3>
                                 <canvas id="canvas-heading" width="400" height="60"></canvas>
+                                <h3>HEADING</h3>
                             </div>
                         </div>
                     </div>
