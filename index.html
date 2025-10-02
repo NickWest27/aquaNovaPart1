@@ -109,26 +109,26 @@
         }
 
         .ap-display {
-            background-color: #000;
-            color: #00ff88;
+            background-color: var(--screen-bg);
+            color: var(--text-white);
             font-family: 'Courier New', monospace;
-            font-size: 24px;
+            font-size: 18px;
             font-weight: bold;
-            padding: 10px;
-            border: 2px solid var(--primary-cyan);
+            padding: 5px;
+            border: 2px solid var(--text-gray);
             border-radius: 4px;
             margin-bottom: 10px;
             text-align: center;
-            min-width: 80px;
+            min-width: 40px;
             letter-spacing: 2px;
         }
 
         .ap-dial {
-            width: 100px;
-            height: 100px;
+            width: 50px;
+            height: 50px;
             border-radius: 50%;
             background: linear-gradient(145deg, #1a1f3a, #0a0e27);
-            border: 3px solid var(--primary-cyan);
+            border: 2px solid var(--primary-cyan);
             margin: 0 auto;
             position: relative;
             cursor: pointer;
@@ -146,11 +146,11 @@
 
         .dial-marker {
             position: absolute;
-            top: 10px;
+            top: 5px;
             left: 50%;
             transform: translateX(-50%);
             width: 3px;
-            height: 25px;
+            height: 20px;
             background-color: var(--primary-cyan);
             border-radius: 2px;
         }
@@ -218,11 +218,24 @@
         }
 
         .pfd-display {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            height: 100%;
+        }
+
+        .pfd-half {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .pfd-instruments-row {
             display: flex;
             justify-content: center;
-            gap: 15px;
-            align-items: center;
-            flex-wrap: wrap;
+            align-items: flex-start;
+            gap: 10px;
+            margin-bottom: 10px;
         }
 
         .pfd-instrument {
@@ -233,6 +246,18 @@
             background-color: var(--screen-bg);
             border: 2px solid var(--primary-cyan);
             border-radius: 4px;
+        }
+
+        .nd-placeholder {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid var(--primary-cyan);
+            border-radius: 4px;
+            background-color: var(--screen-bg);
         }
 
         /* Info readouts */
@@ -329,6 +354,24 @@
     </section>
 
     <script>
+        
+        // ========================================
+        // Color CONSTANTS
+        // ========================================
+
+        const COLORS = {
+            screenBg: '#001529',
+            primaryCyan: '#64ffda',
+            primaryGreen: '#00ff88',
+            primaryOrange: '#ffa500',
+            secondaryBg: '#112240',
+            errorRed: '#ff6600',
+            textGray: '#8892b0',
+            textWhite: '#e6f1ff',
+            horizonSky: '#0066cc',
+            horizonWater: '#8b4513'
+        };
+
         // ========================================
         // MODEL - Ship State
         // ========================================
@@ -345,7 +388,7 @@
             radio: true,
             displayMode: 'external',
 
-            // Track previouse values for rate calculations
+            // Track previous values for rate calculations
             previousSpeed: 15,
             previousDepth: 1000,
             previousHeading: 270,
@@ -357,6 +400,17 @@
             targetSpeed: 15,
             targetDepth: 1000,
             targetHeading: 270,
+
+            // Navigation Display settings
+            ndRange: 10, // nautical miles
+            ndRangeOptions: [5, 10, 20, 40, 80, 160, 320],
+            
+            cycleNDRange() {
+                const currentIndex = this.ndRangeOptions.indexOf(this.ndRange);
+                const nextIndex = (currentIndex + 1) % this.ndRangeOptions.length;
+                this.ndRange = this.ndRangeOptions[nextIndex];
+                console.log(`ND Range: ${this.ndRange}nm`);
+            },
             
             adjustSpeed(delta) {
                 this.targetSpeed += delta;
@@ -461,7 +515,7 @@
             },
             
             updateScreen() {
-                // Change screen background based on lights
+                // Make lights visable when in external view
                 if (Ship.displayMode === 'external') {
                 this.screen.style.backgroundColor = Ship.lights ? '#1a3a52' : '#001529';
                 } else {
@@ -503,22 +557,38 @@
             renderPFD() {
                 this.screenContent.innerHTML = `
                     <div class="pfd-display">
-                        <div class="pfd-instrument">
-                            <h3>SPEED</h3>
-                            <canvas id="canvas-speed" width="100" height="300"></canvas>
+                        <!-- LEFT HALF: Primary Flight Display -->
+                        <div class="pfd-half">
+                            <div class="pfd-instruments-row">
+                                <!-- Speed Tape -->
+                                <div class="pfd-instrument">
+                                    <canvas id="canvas-speed" width="60" height="300"></canvas>
+                                </div>
+                                
+                                <!-- Artificial Horizon -->
+                                <div class="pfd-instrument">
+                                    <canvas id="canvas-horizon" width="300" height="300"></canvas>
+                                </div>
+                                
+                                <!-- Depth Tape -->
+                                <div class="pfd-instrument">
+                                    <canvas id="canvas-depth" width="60" height="300"></canvas>
+                                </div>
+                            </div>
+                            
+                            <!-- Heading Tape (below horizon) -->
+                            <div class="pfd-instrument">
+                                <canvas id="canvas-heading" width="420" height="60"></canvas>
+                            </div>
                         </div>
-                        <div class="pfd-instrument">
-                            <h3>ARTIFICIAL HORIZON</h3>
-                            <canvas id="canvas-horizon" width="300" height="300"></canvas>
-                        </div>
-                        <div class="pfd-instrument">
-                            <h3>DEPTH</h3>
-                            <canvas id="canvas-depth" width="100" height="300"></canvas>
-                        </div>
-                        <div class="pfd-display">
-                            <div style="width: 100%; margin-bottom: 15px;">
-                                <canvas id="canvas-heading" width="400" height="60"></canvas>
-                                <h3>HEADING</h3>
+                        
+                        <!-- RIGHT HALF: Navigation Display -->
+                        <div class="pfd-half">
+                            <div style="width: 100%; height: 100%; position: relative;">
+                                <canvas id="canvas-nd" width="400" height="400" style="margin: 0 auto; display: block;"></canvas>
+                                <div style="position: absolute; top: 10px; left: 10px; color: var(--primary-cyan); font-size: 12px;">
+                                    <p>RNG: ${Ship.ndRange}nm</p>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -594,6 +664,14 @@
                 // Control buttons
                 document.getElementById('btn-lights').classList.toggle('active', Ship.lights);
                 document.getElementById('btn-sonar').classList.toggle('active', Ship.sonar);
+            },
+
+            updateInstruments() {
+                if (Ship.displayMode === 'pfd') {
+                    Instruments.drawSpeedTape();
+                    Instruments.drawDepthTape();
+                    Instruments.drawHeadingTape();
+                }
             }
         };
         
@@ -612,11 +690,13 @@
                 const depthCanvas = document.getElementById('canvas-depth');
                 const horizonCanvas = document.getElementById('canvas-horizon');
                 const headingCanvas = document.getElementById('canvas-heading');
+                const ndCanvas = document.getElementById('canvas-nd');
 
                 if (speedCanvas) this.speedCtx = speedCanvas.getContext('2d');
                 if (depthCanvas) this.depthCtx = depthCanvas.getContext('2d');
                 if (horizonCanvas) this.horizonCtx = horizonCanvas.getContext('2d');
                 if (headingCanvas) this.headingCtx = headingCanvas.getContext('2d');
+                if (ndCanvas) this.ndCtx = ndCanvas.getContext('2d');
             },
             
             drawAll() {
@@ -624,6 +704,7 @@
                 this.drawDepthTape();
                 this.drawHorizon();
                 this.drawHeadingTape();
+                this.drawNavigationDisplay();
             },
             
             drawSpeedTape() {
@@ -636,12 +717,12 @@
                 const centerY = h / 2;
                 
                 ctx.clearRect(0, 0, w, h);
-                ctx.fillStyle = '#001529';
+                ctx.fillStyle = COLORS.screenBg;
                 ctx.fillRect(0, 0, w, h);
                 
                 // Draw tape
-                ctx.strokeStyle = '#64ffda';
-                ctx.fillStyle = '#64ffda';
+                ctx.strokeStyle = COLORS.primaryCyan;
+                ctx.fillStyle = COLORS.primaryCyan;
                 ctx.font = '14px Courier New';
                 ctx.textAlign = 'right';
                 ctx.lineWidth = 1;
@@ -670,8 +751,8 @@
                 if (Ship.targetSpeed !== null) {
                     const bugY = centerY - (Ship.targetSpeed - Ship.speed) * pixelsPerKnot;
                     if (bugY > 0 && bugY < h) {
-                        ctx.strokeStyle = '#ffa500';
-                        ctx.fillStyle = '#ffa500';
+                        ctx.strokeStyle = COLORS.primaryOrange;
+                        ctx.fillStyle = COLORS.primaryOrange;
                         ctx.lineWidth = 2;
                         
                         // Draw bug marker (triangle pointing to tape)
@@ -689,13 +770,13 @@
                 }
                 
                 // Current value box
-                ctx.fillStyle = '#112240';
+                ctx.fillStyle = COLORS.secondaryBg;
                 ctx.fillRect(0, centerY - 18, w, 36);
-                ctx.strokeStyle = '#00ff88';
+                ctx.strokeStyle = COLORS.primaryGreen;
                 ctx.lineWidth = 2;
                 ctx.strokeRect(0, centerY - 18, w, 36);
                 
-                ctx.fillStyle = Ship.speed < 0 ? '#ff6600' : '#00ff88';
+                ctx.fillStyle = Ship.speed < 0 ? COLORS.errorRed : COLORS.primaryGreen;
                 ctx.font = 'bold 18px Courier New';
                 ctx.textAlign = 'center';
                 ctx.fillText(Ship.speed, w / 2, centerY + 6);
@@ -705,8 +786,8 @@
                     const arrowX = w - 10;
                     const arrowBaseY = centerY + 25;
                     
-                    ctx.strokeStyle = Ship.speedRate > 0 ? '#00ff88' : '#ff6600';
-                    ctx.fillStyle = Ship.speedRate > 0 ? '#00ff88' : '#ff6600';
+                    ctx.strokeStyle = Ship.speedRate > 0 ? COLORS.primaryGreen : COLORS.errorRed;
+                    ctx.fillStyle = Ship.speedRate > 0 ? COLORS.primaryGreen : COLORS.errorRed;
                     ctx.lineWidth = 2;
                     
                     if (Ship.speedRate > 0) {
@@ -744,12 +825,12 @@
                 const centerY = h / 2;
                 
                 ctx.clearRect(0, 0, w, h);
-                ctx.fillStyle = '#001529';
+                ctx.fillStyle = COLORS.screenBg;
                 ctx.fillRect(0, 0, w, h);
                 
                 // Draw tape
-                ctx.strokeStyle = '#64ffda';
-                ctx.fillStyle = '#64ffda';
+                ctx.strokeStyle = COLORS.primaryCyan;
+                ctx.fillStyle = COLORS.primaryCyan;
                 ctx.font = '14px Courier New';
                 ctx.textAlign = 'left';
                 ctx.lineWidth = 1;
@@ -779,8 +860,8 @@
                 if (Ship.targetDepth !== null) {
                     const bugY = centerY + (Ship.targetDepth - Ship.depth) * pixelsPerMeter;
                     if (bugY > 0 && bugY < h) {
-                        ctx.strokeStyle = '#ffa500';
-                        ctx.fillStyle = '#ffa500';
+                        ctx.strokeStyle = COLORS.primaryOrange;
+                        ctx.fillStyle = COLORS.primaryOrange;
                         ctx.lineWidth = 2;
                         
                         // Draw bug marker (triangle pointing to tape)
@@ -798,13 +879,13 @@
                 }
                 
                 // Current value box
-                ctx.fillStyle = '#112240';
+                ctx.fillStyle = COLORS.secondaryBg;
                 ctx.fillRect(0, centerY - 18, w, 36);
-                ctx.strokeStyle = '#00ff88';
+                ctx.strokeStyle = COLORS.primaryGreen;
                 ctx.lineWidth = 2;
                 ctx.strokeRect(0, centerY - 18, w, 36);
                 
-                ctx.fillStyle = '#00ff88';
+                ctx.fillStyle = COLORS.primaryGreen;
                 ctx.font = 'bold 18px Courier New';
                 ctx.textAlign = 'center';
                 ctx.fillText(Ship.depth, w / 2, centerY + 6);
@@ -814,8 +895,8 @@
                     const arrowX = 10;
                     const arrowBaseY = centerY + 25;
                     
-                    ctx.strokeStyle = Ship.depthRate > 0 ? '#ff6600' : '#00ff88';
-                    ctx.fillStyle = Ship.depthRate > 0 ? '#ff6600' : '#00ff88';
+                    ctx.strokeStyle = Ship.depthRate > 0 ? COLORS.errorRed : COLORS.primaryGreen;
+                    ctx.fillStyle = Ship.depthRate > 0 ? COLORS.errorRed : COLORS.primaryGreen;
                     ctx.lineWidth = 2;
                     
                     if (Ship.depthRate > 0) {
@@ -857,15 +938,15 @@
                 const pitch = Math.sin(Date.now() / 1500) * 15;
                 
                 // Sky
-                ctx.fillStyle = '#001a33';
+                ctx.fillStyle = COLORS.horizonSky;
                 ctx.fillRect(0, 0, canvas.width, centerY + pitch);
                 
-                // Water
-                ctx.fillStyle = '#000a1a';
+                // Ground
+                ctx.fillStyle = COLORS.horizonWater;
                 ctx.fillRect(0, centerY + pitch, canvas.width, canvas.height);
                 
                 // Horizon line
-                ctx.strokeStyle = '#64ffda';
+                ctx.strokeStyle = COLORS.primaryCyan;
                 ctx.lineWidth = 2;
                 ctx.beginPath();
                 ctx.moveTo(0, centerY + pitch);
@@ -873,10 +954,10 @@
                 ctx.stroke();
                 
                 // Pitch ladder
-                ctx.strokeStyle = '#64ffda';
+                ctx.strokeStyle = COLORS.primaryCyan;
                 ctx.lineWidth = 1;
                 ctx.font = '11px Courier New';
-                ctx.fillStyle = '#64ffda';
+                ctx.fillStyle = COLORS.primaryCyan;
                 
                 for (let angle = -20; angle <= 20; angle += 10) {
                     if (angle === 0) continue;
@@ -895,7 +976,7 @@
                 }
                 
                 // Aircraft symbol
-                ctx.strokeStyle = '#00ff88';
+                ctx.strokeStyle = COLORS.primaryGreen;
                 ctx.lineWidth = 3;
                 ctx.beginPath();
                 ctx.moveTo(centerX - 50, centerY);
@@ -904,7 +985,7 @@
                 ctx.lineTo(centerX + 50, centerY);
                 ctx.stroke();
                 
-                ctx.fillStyle = '#00ff88';
+                ctx.fillStyle = COLORS.primaryGreen;
                 ctx.beginPath();
                 ctx.arc(centerX, centerY, 3, 0, Math.PI * 2);
                 ctx.fill();
@@ -920,12 +1001,12 @@
                 const centerX = w / 2;
 
                 ctx.clearRect(0, 0, w, h);
-                ctx.fillStyle = '#001529';
+                ctx.fillStyle = COLORS.screenBg;
                 ctx.fillRect(0, 0, w, h);
 
                 // Draw tape markings
-                ctx.strokeStyle = '#64ffda';
-                ctx.fillStyle = '#64ffda';
+                ctx.strokeStyle = COLORS.primaryCyan;
+                ctx.fillStyle = COLORS.primaryCyan;
                 ctx.font = '14px Courier New';
                 ctx.textAlign = 'center';
                 ctx.lineWidth = 1;
@@ -974,8 +1055,8 @@
                     const bugX = centerX + headingDiff * pixelsPerDegree;
                     
                     if (bugX > 0 && bugX < w) {
-                        ctx.strokeStyle = '#ffa500';
-                        ctx.fillStyle = '#ffa500';
+                        ctx.strokeStyle = COLORS.primaryOrange;
+                        ctx.fillStyle = COLORS.primaryOrange;
                         ctx.lineWidth = 2;
 
                         // Draw bug marker (triangle pointing down to tape)
@@ -993,19 +1074,19 @@
                 }
                 
                 // Draw center indicator (current heading box)
-                ctx.fillStyle = '#112240';
+                ctx.fillStyle = COLORS.secondaryBg;
                 ctx.fillRect(centerX - 30, 5, 60, 30);
-                ctx.strokeStyle = '#00ff88';
+                ctx.strokeStyle = COLORS.primaryGreen;
                 ctx.lineWidth = 2;
                 ctx.strokeRect(centerX - 30, 5, 60, 30);
                 
                 // Draw current heading value
-                ctx.fillStyle = '#00ff88';
+                ctx.fillStyle = COLORS.primaryGreen;
                 ctx.font = 'bold 18px Courier New';
                 ctx.fillText(Ship.heading, centerX, 26);
                 
                 // Draw center arrow pointing down
-                ctx.strokeStyle = '#00ff88';
+                ctx.strokeStyle = COLORS.primaryGreen;
                 ctx.lineWidth = 2;
                 ctx.beginPath();
                 ctx.moveTo(centerX, 35);
@@ -1018,8 +1099,8 @@
                 if (Math.abs(Ship.headingRate) > 0.5) {
                     const arrowY = 15;
                     
-                    ctx.strokeStyle = '#00ff88';
-                    ctx.fillStyle = '#00ff88';
+                    ctx.strokeStyle = COLORS.primaryGreen;
+                    ctx.fillStyle = COLORS.primaryGreen;
                     ctx.lineWidth = 2;
 
                     if (Ship.headingRate > 0) {
@@ -1050,7 +1131,123 @@
                         ctx.fillText(Math.abs(Ship.headingRate).toFixed(1), centerX - 42, arrowY + 3);
                     }
                 }
+            },
+
+            drawNavigationDisplay() {
+                const canvas = document.getElementById('canvas-nd');
+                if (!canvas) return;
+                
+                const ctx = canvas.getContext('2d');
+                const w = canvas.width;
+                const h = canvas.height;
+                const centerX = w / 2;
+                const centerY = h / 2;
+                const radius = Math.min(w, h) / 2 - 20; // Leave margin
+                
+                // Clear canvas
+                ctx.clearRect(0, 0, w, h);
+                ctx.fillStyle = COLORS.screenBg;
+                ctx.fillRect(0, 0, w, h);
+                
+                // Save the clean state
+                ctx.save();
+                
+                // Move origin to center of canvas
+                ctx.translate(centerX, centerY);
+                
+                // Rotate canvas so heading points up (track-up mode)
+                // Add 90° because 0° heading is North, but canvas 0° is East
+                const rotationAngle = -(Ship.heading + 90) * Math.PI / 180;
+                ctx.rotate(rotationAngle);
+                
+                // Draw rotating compass rose and range rings here
+                this.drawCompassRose(ctx, radius);
+                // Restore canvas state
+                ctx.restore();
+                
+                // TODO: Draw vessel symbol (after restore, so it doesn't rotate)
+            },
+
+            drawCompassRose(ctx, radius) {
+                // Draw outer circle
+                ctx.strokeStyle = COLORS.textWhite;
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(0, 0, radius, 0, Math.PI * 2); // Draws a circle on the canvas. Its center at (0, 0), a radius of "radius", starting at a 0-radian angle (3 o'clock) and ending at a 2 * PI radian angle (360 degrees), in a clockwise direction by default. 
+                ctx.stroke();
+
+                // Draw degree markings every 10 degrees
+                ctx.strokeStyle = COLORS.textWhite;
+                ctx.fillStyle = COLORS.textWhite;
+                ctx.font = '14px Courier New';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+
+                for (let deg = 0; deg < 360; deg += 10) { // 10 degree incraments
+                    const angle =deg * Math.PI / 180; // Angle of the line
+
+                    // Calculate the position on circle for start of tick mark
+                    const x1 = Math.cos(angle) * radius; // horizantal distance from center
+                    const y1 = Math.sin(angle) * radius; // vertical distance from center
+
+                    // Longer tick every 30 degrees
+                    const tickLength = (deg % 30 === 0) ? 15 : 8; // 15 long tick, 8 short tick
+                    const x2 = Math.cos(angle) * (radius - tickLength);
+                    const y2 = Math.sin(angle) * (radius - tickLength);
+
+                    // Draw tick mark
+                    ctx.beginPath();
+                    ctx.moveTo(x1, y1);
+                    ctx.lineTo(x2, y2);
+                    ctx.stroke();
+
+                    // Draw degree numbers every 30 degrees
+                    if (deg % 30 === 0) {
+                        const textX = Math.cos(angle) * (radius - 30);
+                        const textY = Math.sin(angle) * (radius - 30);
+
+                        // Format: 0 -> 360, other as is
+                        const displayDeg = deg === 0 ? 360 : deg;
+
+                        ctx.save();
+                        ctx.translate(textX, textY);
+                        // Rotate text to be readable (cancel out canvas rotation)
+                        ctx.rotate(-angle);
+                        ctx.fillText(displayDeg.toString(), 0, 0);
+                        ctx.restore();
+                    }
+                }
+
+                // Draw cardinal direction
+                this.drawCardinalDirections(ctx, radius);
+            },
+
+            drawCardinalDirections(ctx, radius) {
+                const cardinals = [
+                    {dir: 'N', angle: 0 },
+                    {dir: 'E', angle: 90 },
+                    {dir: 'S', angle: 180 },
+                    {dir: 'W', angle: 270 }
+                ];
+
+                ctx.fillStyle = COLORS.textWhite;
+                ctx.font = 'bold 20px Arial';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+
+                cardinals.forEach(({ dir, angle }) => {
+                    const rad = angle * Math.PI / 180;
+                    const x = Math.cos(rad) * (radius - 50); // 50 lower than the radius
+                    const y = Math.sin(rad) * (radius - 50);
+
+                    ctx.save();
+                    ctx.translate(x, y);
+                    ctx.rotate(-rad); // Keep letters upright
+                    ctx.fillText(dir, 0, 0);
+                    ctx.restore();
+                });
             }
+
         };
         
         // ========================================
@@ -1110,42 +1307,31 @@
             adjustValue(type, delta) {
                 switch(type) {
                     case 'speed':
-                        Ship.targetSpeed += delta * 5; // 5 knots per click
-                        if (Ship.targetSpeed < -15) Ship.targetSpeed = -15;
-                        if (Ship.targetSpeed > 160) Ship.targetSpeed = 160;
+                        Ship.adjustSpeed(delta * 5);
                         break;
-                        
                     case 'heading':
-                        Ship.targetHeading += delta * 10; // 10 degrees per click
-                        if (Ship.targetHeading < 0) Ship.targetHeading += 360;
-                        if (Ship.targetHeading >= 360) Ship.targetHeading -= 360;
+                        Ship.adjustHeading(delta * 10);
                         break;
-                        
                     case 'depth':
-                        Ship.targetDepth += delta * 100; // 100 meters per click
-                        if (Ship.targetDepth < 0) Ship.targetDepth = 0;
-                        if (Ship.targetDepth > 2400) Ship.targetDepth = 2400;
+                        Ship.adjustDepth(delta * 100);
                         break;
                 }
                 
                 this.updateDisplays();
-                
-                // Redraw PFD if active
-                if (Ship.displayMode === 'pfd') {
-                    Instruments.drawSpeedTape();
-                    Instruments.drawDepthTape();
-                    Instruments.drawHeadingTape();
-                }
+                Display.updateInstruments(); // Let Display handle this
             },
             
             updateDisplays() {
-                // Update the LED-style displays
                 const speedDisplay = document.getElementById('ap-speed-display');
                 const headingDisplay = document.getElementById('ap-heading-display');
                 const depthDisplay = document.getElementById('ap-depth-display');
                 
                 if (speedDisplay) {
-                    speedDisplay.textContent = String(Ship.targetSpeed).padStart(3, '0');
+                    // Handle negative numbers correctly
+                    const speedStr = Ship.targetSpeed < 0 
+                        ? Ship.targetSpeed.toString().padStart(4, '0') // "-015"
+                        : Ship.targetSpeed.toString().padStart(3, '0'); // "015"
+                    speedDisplay.textContent = speedStr;
                 }
                 if (headingDisplay) {
                     headingDisplay.textContent = String(Ship.targetHeading).padStart(3, '0');
@@ -1240,13 +1426,8 @@
             Ship.updateState(delta);
             Ship.updateRates(delta);
             lastUpdateTime = now;
-            
-            // Redraw if in PFD mode
-            if (Ship.displayMode === 'pfd') {
-                Instruments.drawSpeedTape();
-                Instruments.drawDepthTape();
-                Instruments.drawHeadingTape();
-            }
+            // Update PFD instruments if needed
+            Display.updateInstruments();
         }, 500); // Update every 500ms
     </script>
 </body>
