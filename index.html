@@ -589,6 +589,9 @@
                                 <div style="position: absolute; top: 10px; left: 10px; color: var(--primary-cyan); font-size: 12px;">
                                     <p>RNG: ${Ship.ndRange}nm</p>
                                 </div>
+                                <div style="position: absolute; bottom: 10px; right: 10px;">
+                                    <button id="btn-nd-range" style="padding: 5px 10px; font-size:11px;">RANGE</button>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -596,6 +599,16 @@
                 
                 Instruments.init();
                 Instruments.drawAll();
+
+                // Attach range button handler (must be after HTML is created)
+                const rangeBtn = document.getElementById('btn-nd-range');
+                if (rangeBtn) {
+                    rangeBtn.onclick = () => {
+                        Ship.cycleNDRange();
+                        // Re-render to update the "RNG: Xnm" label
+                        this.renderPFD();
+                    };
+                }
             },
 
             renderComms() {
@@ -1160,12 +1173,15 @@
                 const rotationAngle = -(Ship.heading + 90) * Math.PI / 180;
                 ctx.rotate(rotationAngle);
                 
-                // Draw rotating compass rose and range rings here
+                // Draw rotating compass rose
                 this.drawCompassRose(ctx, radius);
+
                 // Restore canvas state
                 ctx.restore();
-                
-                // TODO: Draw vessel symbol (after restore, so it doesn't rotate)
+
+                // Draw range rings and ownship (non-rotating)
+                this.drawRangeRings(ctx, centerX, centerY, radius);
+                this.drawOwnship(ctx, centerX, centerY);
             },
 
             drawCompassRose(ctx, radius) {
@@ -1212,7 +1228,7 @@
                         ctx.save();
                         ctx.translate(textX, textY);
                         // Rotate text to be readable (cancel out canvas rotation)
-                        //ctx.rotate(-angle);
+                        ctx.rotate(angle + Math.PI / 2); // Add 90 degree to angle
                         ctx.fillText(displayDeg.toString(), 0, 0);
                         ctx.restore();
                     }
@@ -1242,10 +1258,75 @@
 
                     ctx.save();
                     ctx.translate(x, y);
-                    // ctx.rotate(-rad); // Keep letters upright
+                    // Rotate so letters face radiallt outwards
+                    ctx.rotate(rad + Math.PI / 2); // Add 90 degrees to angle
                     ctx.fillText(dir, 0, 0);
                     ctx.restore();
                 });
+            },
+
+            drawRangeRings(ctx, centerX, centerY, radius) {
+                // Draw 3 rings (outermost is the compass rose itself)
+                const numRings = 4; // Still divided by 4, but only 3 are drawn
+
+                // Style for range rings - dimmer than compass rose
+                ctx.strokeStyle = COLORS.textGray;
+                ctx.lineWidth = 1;
+                ctx.setLineDash([5, 5]); // Dashed line pattern: 5px line, 5px gap
+
+                // Draw each ring (skip the 4th)
+                for (let i = 1; i < numRings; i++) {
+                    // Calculate radius for this ring
+                    // Each ring represents (Ship.ndRange / numRings) nautical miles
+                    const ringRadius = (i / numRings) * radius;
+                    
+                    ctx.beginPath();
+                    // I can move centerY down for better forward display in future
+                    ctx.arc(centerX, centerY, ringRadius, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+
+                // Reset line dash for other drawings
+                ctx.setLineDash([]);
+
+                // Draw distance labels 45 deg left and right
+                ctx.fillStyle = COLORS.textGray;
+                ctx.font = '12px Courier New';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+
+                // Label positions left and right
+                const labelAngles = [-135 * Math.PI / 180, -45 * Math.PI / 180];
+                labelAngles.forEach(angle => {
+                    for (let i = 1; i < numRings; i++) {
+                        const ringRadius = (i /numRings) * radius;
+                        const distance = (i / numRings) * Ship.ndRange;
+
+                        // Calculate label position
+                        const x = centerX + Math.cos(angle) * ringRadius;
+                        const y = centerY + Math.sin(angle) * ringRadius;
+
+                        // Draw label
+                        ctx.fillText(distance.toFixed(1), x, y);
+                    }
+                });
+            },
+
+            drawOwnship(ctx, centerX, centerY) {
+                // Draw a hollow triangle pointing up
+                ctx.strokeStyle = COLORS.textWhite;
+                ctx.fillStyle = COLORS.screenBg; // Filled with background to make hollow
+                ctx.lineWidth =2;
+
+                ctx.beginPath();
+                ctx.moveTo(centerX, centerY);
+                ctx.lineTo(centerX + 15 * 0.5, centerY + 15); 
+                ctx.lineTo(centerX - 15 * 0.5, centerY + 15);
+                ctx.closePath();
+                
+                //Fill then stroke for hollow effect
+                ctx.fill();
+                ctx.stroke();
             }
 
         };
@@ -1426,8 +1507,16 @@
             Ship.updateState(delta);
             Ship.updateRates(delta);
             lastUpdateTime = now;
-            // Update PFD instruments if needed
-            Display.updateInstruments();
+            
+            // Update displays based on current mode
+            if (Ship.displayMode === 'pfd') {
+                Instruments.drawSpeedTape();
+                Instruments.drawDepthTape();
+                Instruments.drawHeadingTape();
+                Instruments.drawNavigationDisplay();
+            } else if (Ship.displayMode === 'nav') {
+                Display.updateScreen(); // Refresh nav screen with current values
+            }
         }, 500); // Update every 500ms
     </script>
 </body>
