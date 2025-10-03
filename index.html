@@ -217,20 +217,20 @@
             margin-top: 20px;
         }
 
-        .pfd-display {
+        .helm-display {
             display: grid;
             grid-template-columns: 1fr 1fr;
             gap: 20px;
             height: 100%;
         }
 
-        .pfd-half {
+        .helm-half {
             display: flex;
             flex-direction: column;
             align-items: center;
         }
 
-        .pfd-instruments-row {
+        .helm-instruments-row {
             display: flex;
             justify-content: center;
             align-items: flex-start;
@@ -238,7 +238,7 @@
             margin-bottom: 10px;
         }
 
-        .pfd-instrument {
+        .helm-instrument {
             text-align: center;
         }
 
@@ -339,6 +339,7 @@
         <div style="text-align: center; margin-top: 20px;">
             <button id="btn-lights">Lights</button>
             <button id="btn-sonar">Sonar</button>
+            <div id="mode-buttons" style="display: inline-block;"></div>
         </div>
     </section>
 
@@ -346,7 +347,7 @@
     <section id="display-selector">
         <h2>Display Mode</h2>
         <button id="btn-external">External</button>
-        <button id="btn-pfd">PFD</button>
+        <button id="btn-helm">Helm</button>
         <button id="btn-nav">Navigation</button>
         <button id="btn-comms">Comms</button>
         <button id="btn-sensors">Sensors</button>
@@ -386,7 +387,7 @@
             lights: false,
             sonar: false,
             radio: true,
-            displayMode: 'external',
+            displayMode: 'helm',
 
             // Track previous values for rate calculations
             previousSpeed: 15,
@@ -512,6 +513,7 @@
             updateAll() {
                 this.updateScreen();
                 this.updateButtons();
+                this.updateModeButtons();
             },
             
             updateScreen() {
@@ -527,8 +529,8 @@
                     case 'external':
                         this.renderExternal();
                         break;
-                    case 'pfd':
-                        this.renderPFD();
+                    case 'helm':
+                        this.renderHelm();
                         break;
                     case 'comms':
                         this.renderComms();
@@ -554,44 +556,38 @@
                 `;
             },
 
-            renderPFD() {
+            renderHelm() {
                 this.screenContent.innerHTML = `
-                    <div class="pfd-display">
+                    <div class="helm-display">
                         <!-- LEFT HALF: Primary Flight Display -->
-                        <div class="pfd-half">
-                            <div class="pfd-instruments-row">
+                        <div class="helm-half">
+                            <div class="helm-instruments-row">
                                 <!-- Speed Tape -->
-                                <div class="pfd-instrument">
+                                <div class="helm-instrument">
                                     <canvas id="canvas-speed" width="60" height="300"></canvas>
                                 </div>
                                 
                                 <!-- Artificial Horizon -->
-                                <div class="pfd-instrument">
+                                <div class="helm-instrument">
                                     <canvas id="canvas-horizon" width="300" height="300"></canvas>
                                 </div>
                                 
                                 <!-- Depth Tape -->
-                                <div class="pfd-instrument">
+                                <div class="helm-instrument">
                                     <canvas id="canvas-depth" width="60" height="300"></canvas>
                                 </div>
                             </div>
                             
                             <!-- Heading Tape (below horizon) -->
-                            <div class="pfd-instrument">
+                            <div class="helm-instrument">
                                 <canvas id="canvas-heading" width="420" height="60"></canvas>
                             </div>
                         </div>
                         
                         <!-- RIGHT HALF: Navigation Display -->
-                        <div class="pfd-half">
+                        <div class="helm-half">
                             <div style="width: 100%; height: 100%; position: relative;">
                                 <canvas id="canvas-nd" width="400" height="400" style="margin: 0 auto; display: block;"></canvas>
-                                <div style="position: absolute; top: 10px; left: 10px; color: var(--primary-cyan); font-size: 12px;">
-                                    <p>RNG: ${Ship.ndRange}nm</p>
-                                </div>
-                                <div style="position: absolute; bottom: 10px; right: 10px;">
-                                    <button id="btn-nd-range" style="padding: 5px 10px; font-size:11px;">RANGE</button>
-                                </div>
                             </div>
                         </div>
                     </div>
@@ -606,7 +602,7 @@
                     rangeBtn.onclick = () => {
                         Ship.cycleNDRange();
                         // Re-render to update the "RNG: Xnm" label
-                        this.renderPFD();
+                        this.renderHelm();
                     };
                 }
             },
@@ -664,7 +660,7 @@
                 
                 const modeButtons = {
                     'external': 'btn-external',
-                    'pfd': 'btn-pfd',
+                    'helm': 'btn-helm',
                     'comms': 'btn-comms',
                     'nav': 'btn-nav',
                     'sensors': 'btn-sensors',
@@ -679,8 +675,39 @@
                 document.getElementById('btn-sonar').classList.toggle('active', Ship.sonar);
             },
 
+            updateModeButtons() {
+                const modeButtonsDiv = document.getElementById('mode-buttons');
+                if (!modeButtonsDiv) return;
+                
+                // Clear existing mode buttons
+                modeButtonsDiv.innerHTML = '';
+                
+                // Add buttons based on current display mode
+                switch(Ship.displayMode) {
+                    case 'helm':
+                        const rangeBtn = document.createElement('button');
+                        rangeBtn.id = 'btn-mode-range';
+                        rangeBtn.textContent = `Range: ${Ship.ndRange}nm`;
+                        rangeBtn.onclick = () => {
+                            Ship.cycleNDRange();
+                            this.updateModeButtons(); // Update button text
+                            Instruments.drawNavigationDisplay();
+                        };
+                        modeButtonsDiv.appendChild(rangeBtn);
+                        break;
+                        
+                    case 'sensors':
+                        // Future: Add sensor-specific controls
+                        break;
+                        
+                    case 'engineering':
+                        // Future: Add engineering controls
+                        break;
+                }
+            },
+
             updateInstruments() {
-                if (Ship.displayMode === 'pfd') {
+                if (Ship.displayMode === 'helm') {
                     Instruments.drawSpeedTape();
                     Instruments.drawDepthTape();
                     Instruments.drawHeadingTape();
@@ -1449,8 +1476,8 @@
                     Display.updateAll();
                 };
                 
-                document.getElementById('btn-pfd').onclick = () => {
-                    Ship.setDisplayMode('pfd');
+                document.getElementById('btn-helm').onclick = () => {
+                    Ship.setDisplayMode('helm');
                     Display.updateAll();
                 };
                 
@@ -1509,7 +1536,7 @@
             lastUpdateTime = now;
             
             // Update displays based on current mode
-            if (Ship.displayMode === 'pfd') {
+            if (Ship.displayMode === 'helm') {
                 Instruments.drawSpeedTape();
                 Instruments.drawDepthTape();
                 Instruments.drawHeadingTape();
