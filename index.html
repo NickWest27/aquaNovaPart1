@@ -1212,7 +1212,7 @@
                         ctx.save();
                         ctx.translate(textX, textY);
                         // Rotate text to be readable (cancel out canvas rotation)
-                        ctx.rotate(-angle);
+                        //ctx.rotate(-angle);
                         ctx.fillText(displayDeg.toString(), 0, 0);
                         ctx.restore();
                     }
@@ -1242,7 +1242,7 @@
 
                     ctx.save();
                     ctx.translate(x, y);
-                    ctx.rotate(-rad); // Keep letters upright
+                    // ctx.rotate(-rad); // Keep letters upright
                     ctx.fillText(dir, 0, 0);
                     ctx.restore();
                 });
