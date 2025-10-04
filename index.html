@@ -406,11 +406,20 @@
             ndRange: 10, // nautical miles
             ndRangeOptions: [5, 10, 20, 40, 80, 160, 320],
             
-            cycleNDRange() {
+            increaseNDRange() {
                 const currentIndex = this.ndRangeOptions.indexOf(this.ndRange);
-                const nextIndex = (currentIndex + 1) % this.ndRangeOptions.length;
-                this.ndRange = this.ndRangeOptions[nextIndex];
-                console.log(`ND Range: ${this.ndRange}nm`);
+                if (currentIndex < this.ndRangeOptions.length - 1) {
+                    this.ndRange = this.ndRangeOptions[currentIndex + 1];
+                    console.log(`ND Range: ${this.ndRange}nm`);
+                }
+            },
+
+            decreaseNDRange() {
+                const currentIndex = this.ndRangeOptions.indexOf(this.ndRange);
+                if (currentIndex > 0) {
+                    this.ndRange = this.ndRangeOptions[currentIndex - 1];
+                    console.log(`ND Range: ${this.ndRange}nm`);
+                }
             },
             
             adjustSpeed(delta) {
@@ -685,15 +694,27 @@
                 // Add buttons based on current display mode
                 switch(Ship.displayMode) {
                     case 'helm':
-                        const rangeBtn = document.createElement('button');
-                        rangeBtn.id = 'btn-mode-range';
-                        rangeBtn.textContent = `Range: ${Ship.ndRange}nm`;
-                        rangeBtn.onclick = () => {
-                            Ship.cycleNDRange();
-                            this.updateModeButtons(); // Update button text
+                        // Range decrease button
+                        const rangeDecBtn = document.createElement('button');
+                        rangeDecBtn.id = 'btn-mode-range-dec';
+                        rangeDecBtn.textContent = 'RNG -';
+                        rangeDecBtn.onclick = () => {
+                            Ship.decreaseNDRange();
+                            this.updateModeButtons();
                             Instruments.drawNavigationDisplay();
                         };
-                        modeButtonsDiv.appendChild(rangeBtn);
+                        modeButtonsDiv.appendChild(rangeDecBtn);
+                        
+                        // Range increase button
+                        const rangeIncBtn = document.createElement('button');
+                        rangeIncBtn.id = 'btn-mode-range-inc';
+                        rangeIncBtn.textContent = 'RNG +';
+                        rangeIncBtn.onclick = () => {
+                            Ship.increaseNDRange();
+                            this.updateModeButtons();
+                            Instruments.drawNavigationDisplay();
+                        };
+                        modeButtonsDiv.appendChild(rangeIncBtn);
                         break;
                         
                     case 'sensors':
@@ -1209,6 +1230,7 @@
                 // Draw range rings and ownship (non-rotating)
                 this.drawRangeRings(ctx, centerX, centerY, radius);
                 this.drawOwnship(ctx, centerX, centerY);
+                this.drawNDHeadingBox(ctx, centerX, centerY, radius);
             },
 
             drawCompassRose(ctx, radius) {
@@ -1265,33 +1287,6 @@
                 this.drawCardinalDirections(ctx, radius);
             },
 
-            drawCardinalDirections(ctx, radius) {
-                const cardinals = [
-                    {dir: 'N', angle: 0 },
-                    {dir: 'E', angle: 90 },
-                    {dir: 'S', angle: 180 },
-                    {dir: 'W', angle: 270 }
-                ];
-
-                ctx.fillStyle = COLORS.textWhite;
-                ctx.font = 'bold 20px Arial';
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-
-                cardinals.forEach(({ dir, angle }) => {
-                    const rad = angle * Math.PI / 180;
-                    const x = Math.cos(rad) * (radius - 50); // 50 lower than the radius
-                    const y = Math.sin(rad) * (radius - 50);
-
-                    ctx.save();
-                    ctx.translate(x, y);
-                    // Rotate so letters face radiallt outwards
-                    ctx.rotate(rad + Math.PI / 2); // Add 90 degrees to angle
-                    ctx.fillText(dir, 0, 0);
-                    ctx.restore();
-                });
-            },
-
             drawRangeRings(ctx, centerX, centerY, radius) {
                 // Draw 3 rings (outermost is the compass rose itself)
                 const numRings = 4; // Still divided by 4, but only 3 are drawn
@@ -1336,6 +1331,73 @@
                         // Draw label
                         ctx.fillText(distance.toFixed(1), x, y);
                     }
+                });
+            },
+
+            drawNDHeadingBox(ctx, centerX, centerY, radius) {
+                // Draw heading box at the top of the display
+                const boxWidth = 60;
+                const boxHeight = 30;
+                const boxX = centerX - boxWidth / 2;
+                const boxY = 25;
+
+                // Background box
+                ctx.fillStyle = COLORS.secondaryBg;
+                ctx.fillRect(boxX, boxY, boxWidth, boxHeight);
+
+                // Border
+                ctx.StrokeStyle = COLORS.textWhite;
+                ctx.lineWidth = 2;
+                ctx.strokeRect(boxX, boxY, boxWidth, boxHeight);
+
+                // Current heading value
+                ctx.fillStyle = COLORS.textWhite;
+                ctx.font = 'bold 18px Courier New';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(Ship.heading, centerX, boxY + boxHeight / 2);
+
+                ctx.strokeStyle = COLORS.textWhite;
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(centerX, boxY + boxHeight);
+                ctx.lineTo(centerX - 5, boxY + boxHeight + 7);
+                ctx.moveTo(centerX, boxY + boxHeight);
+                ctx.lineTo(centerX + 5, boxY + boxHeight + 7);
+                ctx.stroke();
+
+                // Draw heading line
+                ctx.strokeStyle = COLORS.textGray;
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(centerX, boxY + boxHeight +7);
+                ctx.lineTo(centerX, centerY);
+                ctx.stroke();
+            },
+            drawCardinalDirections(ctx, radius) {
+                const cardinals = [
+                    {dir: 'N', angle: 0 },
+                    {dir: 'E', angle: 90 },
+                    {dir: 'S', angle: 180 },
+                    {dir: 'W', angle: 270 }
+                ];
+
+                ctx.fillStyle = COLORS.textWhite;
+                ctx.font = 'bold 20px Arial';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+
+                cardinals.forEach(({ dir, angle }) => {
+                    const rad = angle * Math.PI / 180;
+                    const x = Math.cos(rad) * (radius - 50); // 50 lower than the radius
+                    const y = Math.sin(rad) * (radius - 50);
+
+                    ctx.save();
+                    ctx.translate(x, y);
+                    // Rotate so letters face radiallt outwards
+                    ctx.rotate(rad + Math.PI / 2); // Add 90 degrees to angle
+                    ctx.fillText(dir, 0, 0);
+                    ctx.restore();
                 });
             },
 
