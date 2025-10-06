@@ -259,6 +259,73 @@
             border-radius: 4px;
             background-color: var(--screen-bg);
         }
+        
+        /* Multi-Function Panel Layout */
+        #mfd-panel {
+            text-align: center;
+            background-color: var(--primary-bg);
+            border: 1px solid var(--text-gray);
+            border-radius: 4px;
+            padding: 10px;
+            margin-top: 10px;
+        }
+
+        .mfd-grid {
+            display: grid;
+            grid-template-columns: repeat(4, auto);
+            gap: 5px;
+            justify-content: center;
+            align-items: start;
+        }
+
+        .mfd-column {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .mfd-button-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 80px);
+            grid-template-rows: repeat(3, 40px);
+            gap: 2px;
+        }
+
+        .mfd-letter-grid {
+            display: grid;
+            grid-template-columns: repeat(10, 40px);
+            grid-template-rows: repeat(3, 40px);
+            gap: 2px;
+        }
+
+        .mfd-number-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 40px);
+            grid-template-rows: repeat(3, 40px);
+            gap: 2px;
+        }
+
+        .mfd-display {
+            width: 120px;
+            height: 60px;
+            background-color: var(--screen-bg);
+            border: 2px solid var(--text-gray);
+            border-radius: 4px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            padding: 5px;
+        }
+
+        .mfd-display p {
+            color: var(--text-white);
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            margin: 0;
+            text-align: left;
+            padding-left: 5px;
+        }
+
 
         /* Info readouts */
         .readout {
@@ -301,39 +368,49 @@
         <div id="main-screen-content"></div>
     </section>
 
-    <!-- Autopilot Control Panel -->
-    <section id="control-panel">
-        <h2>Helm Control Panel</h2>
-        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; max-width: 600px; margin: 0 auto;">
-            
-            <!-- Speed Control -->
-            <div class="autopilot-control">
-                <div class="ap-display" id="ap-speed-display">---</div>
-                <div class="ap-dial" id="ap-speed-dial" data-type="speed">
-                    <div class="dial-marker"></div>
-                </div>
-                <p style="text-align: center; margin-top: 5px; font-size: 12px;">SPEED</p>
-            </div>
-            
-            <!-- Heading Control -->
-            <div class="autopilot-control">
-                <div class="ap-display" id="ap-heading-display">---</div>
-                <div class="ap-dial" id="ap-heading-dial" data-type="heading">
-                    <div class="dial-marker"></div>
-                </div>
-                <p style="text-align: center; margin-top: 5px; font-size: 12px;">HEADING</p>
-            </div>
-            
-            <!-- Depth Control -->
-            <div class="autopilot-control">
-                <div class="ap-display" id="ap-depth-display">----</div>
-                <div class="ap-dial" id="ap-depth-dial" data-type="depth">
-                    <div class="dial-marker"></div>
-                </div>
-                <p style="text-align: center; margin-top: 5px; font-size: 12px;">DEPTH</p>
-            </div>
-            
+    <!--  MFD Control panel -->
+    <section id="mfd-panel">
+    <h2>Multi-Function Control Panel</h2>
+    <div class="mfd-grid">
+
+        <!-- 3x3 Function Buttons -->
+        <div class="mfd-column">
+        <div class="mfd-button-grid">
+            <button data-key="F1">F1</button><button data-key="F2">F2</button><button data-key="F3">F3</button>
+            <button data-key="F4">F4</button><button data-key="F5">F5</button><button data-key="F6">F6</button>
+            <button data-key="F7">F7</button><button data-key="F8">F8</button><button data-key="F9">F9</button>
         </div>
+        </div>
+
+        <!-- 3-line Feedback Display -->
+        <div class="mfd-column">
+        <div class="mfd-display">
+            <p id="mfd-line1">LINE 1</p>
+            <p id="mfd-line2">LINE 2</p>
+            <p id="mfd-line3">LINE 3</p>
+        </div>
+        </div>
+
+        <!-- 10x3 Letter Keypad -->
+        <div class="mfd-column">
+        <div class="mfd-letter-grid">
+            <button>Q</button><button>W</button><button>E</button><button>R</button><button>T</button><button>Y</button><button>U</button><button>I</button><button>O</button><button>P</button>
+            <button>A</button><button>S</button><button>D</button><button>F</button><button>G</button><button>H</button><button>J</button><button>K</button><button>L</button><button>ENT</button>
+            <button>Z</button><button>X</button><button>C</button><button>V</button><button>B</button><button>N</button><button>M</button><button>SPC</button><button>BCK</button><button>CLR</button>
+        </div>
+        </div>
+
+        <!-- 4x3 Numeric Keypad -->
+        <div class="mfd-column">
+        <div class="mfd-number-grid">
+            <button>1</button><button>2</button><button>3</button><button>+/-</button>
+            <button>4</button><button>5</button><button>6</button><button>.</button>
+            <button>7</button><button>8</button><button>9</button><button>0</button>
+        </div>
+        </div>
+
+    </div>
+    </section>
         
         <!-- System Buttons -->
         <div style="text-align: center; margin-top: 20px;">
@@ -405,6 +482,8 @@
             // Navigation Display settings
             ndRange: 10, // nautical miles
             ndRangeOptions: [5, 10, 20, 40, 80, 160, 320],
+
+            missionStartTime: Date.now(), // Set when mission begins
             
             increaseNDRange() {
                 const currentIndex = this.ndRangeOptions.indexOf(this.ndRange);
@@ -507,6 +586,65 @@
             setDisplayMode(mode) {
                 this.displayMode = mode;
                 console.log(`Display mode: ${mode.toUpperCase()}`);
+            },
+
+            /**
+             * Get formatted time string
+             * @param {string} type - 'utc', 'local', or 'mission'
+             * @param {boolean} includeDate - whether to include date (default: false)
+             * @returns {string} formatted time string
+             */
+            getTime(type = 'local', includeDate = false) {
+                const now = new Date();
+                
+                switch(type) {
+                    case 'utc':
+                        const utcTime = [
+                            now.getUTCHours(),
+                            now.getUTCMinutes(),
+                            now.getUTCSeconds()
+                        ].map(n => String(n).padStart(2, '0')).join(':');
+                        
+                        if (includeDate) {
+                            const utcDate = [
+                                now.getUTCFullYear(),
+                                String(now.getUTCMonth() + 1).padStart(2, '0'),
+                                String(now.getUTCDate()).padStart(2, '0')
+                            ].join('-');
+                            return `${utcDate} ${utcTime} UTC`;
+                        }
+                        return `${utcTime} UTC`;
+                        
+                    case 'local':
+                        const localTime = [
+                            now.getHours(),
+                            now.getMinutes(),
+                            now.getSeconds()
+                        ].map(n => String(n).padStart(2, '0')).join(':');
+                        
+                        if (includeDate) {
+                            const localDate = [
+                                now.getFullYear(),
+                                String(now.getMonth() + 1).padStart(2, '0'),
+                                String(now.getDate()).padStart(2, '0')
+                            ].join('-');
+                            return `${localDate} ${localTime}`;
+                        }
+                        return localTime;
+                        
+                    case 'mission':
+                        const elapsed = now - this.missionStartTime;
+                        const hours = Math.floor(elapsed / 3600000);
+                        const minutes = Math.floor((elapsed % 3600000) / 60000);
+                        const seconds = Math.floor((elapsed % 60000) / 1000);
+                        
+                        return [hours, minutes, seconds]
+                            .map(n => String(n).padStart(2, '0'))
+                            .join(':');
+                        
+                    default:
+                        return this.getTime('local', includeDate);
+                }
             }
         };
         
@@ -1346,7 +1484,7 @@
                 ctx.fillRect(boxX, boxY, boxWidth, boxHeight);
 
                 // Border
-                ctx.StrokeStyle = COLORS.textWhite;
+                ctx.strokeStyle = COLORS.textWhite;
                 ctx.lineWidth = 2;
                 ctx.strokeRect(boxX, boxY, boxWidth, boxHeight);
 
@@ -1512,6 +1650,223 @@
             }
         };
 
+        const MFD = {
+            mode: 'main',
+            inputBuffer: '',
+            displayLines: [],
+            
+            init() {
+                this.displayLines = [
+                document.getElementById('mfd-line1'),
+                document.getElementById('mfd-line2'),
+                document.getElementById('mfd-line3')
+                ];
+
+                // Set up all keypad buttons
+                document.querySelectorAll('#mfd-panel button').forEach(btn => {
+                const label = btn.textContent.trim();
+                btn.onclick = () => this.handleKeyPress(label);
+                });
+
+                this.updateSoftKeys();
+                this.updateDisplay();
+            },
+
+            updateSoftKeys() {
+                // Reset all F keys to visible
+                for (let i = 1; i <= 9; i++) {
+                    const key = document.querySelector(`#mfd-panel button[data-key="F${i}"]`);
+                    if (key) key.style.visibility = 'visible';  // Changed from display = 'inline-block'
+                }
+
+                // Context rules
+                if (this.mode === 'main') {
+                    this.setSoftKeyLabel(4, 'SPD');
+                    this.setSoftKeyLabel(5, 'HDG');
+                    this.setSoftKeyLabel(6, 'DEP');
+                    this.hideSoftKeys([1, 2, 3, 7, 8, 9]); // Hide unused keys
+                } 
+                else if (this.mode === 'speed') {
+                    this.setSoftKeyLabel(2, '↑');
+                    this.setSoftKeyLabel(5, 'SPD');
+                    this.setSoftKeyLabel(8, '↓');
+                    this.hideSoftKeys([1, 3, 4, 6, 7, 9]);
+                }
+                else if (this.mode === 'heading') {
+                    this.setSoftKeyLabel(4, `←`);
+                    this.setSoftKeyLabel(5, 'HDG');
+                    this.setSoftKeyLabel(6, '→');
+                    this.hideSoftKeys([1, 2, 3, 7, 8, 9]);
+                }
+                else if (this.mode === 'depth') {
+                    this.setSoftKeyLabel(2, '↑');
+                    this.setSoftKeyLabel(5, 'DEP');
+                    this.setSoftKeyLabel(8, '↓');
+                    this.hideSoftKeys([1, 3, 4, 6, 7, 9]);
+                }
+            },
+
+            setSoftKeyLabel(num, text) {
+                const key = document.querySelector(`#mfd-panel button[data-key="F${num}"]`);
+                if (key) key.textContent = text;
+            },
+
+            hideSoftKeys(list) {
+                list.forEach(num => {
+                    const key = document.querySelector(`#mfd-panel button[data-key="F${num}"]`);
+                    if (key) key.style.visibility = 'hidden';  // Changed from display = 'none'
+                });
+            },
+
+            handleKeyPress(label) {
+                // Handle soft keys first
+                if (label.startsWith('F')) {
+                this.handleSoftKey(label);
+                return;
+                }
+
+                // Handle input keys (letters, numbers)
+                if (/^[A-Z0-9]$/i.test(label)) {
+                this.inputBuffer += label;
+                this.updateDisplay();
+                return;
+                }
+
+                // Handle special keys
+                if (label === 'ENT') this.handleEnter();
+                if (label === 'CLR') this.handleClear();
+                if (label === 'SPC') {
+                    this.inputBuffer += ' ';
+                    this.updateDisplay();
+                }
+                if (label === 'BCK') {
+                    this.inputBuffer = this.inputBuffer.slice(0, -1);
+                    this.updateDisplay();
+                }
+            },
+
+            handleSoftKey(label) {
+                switch (label) {
+                // Mode toggles (F4, F5, F6 in main mode)
+                case 'F4':
+                    if (this.mode === 'main') {
+                        this.mode = 'speed';
+                    } else if (this.mode === 'heading') {
+                        // F4 is left arrow in heading mode
+                        Ship.adjustHeading(-10);
+                    }
+                    break;
+                    
+                case 'F5':
+                    // Always toggles back to main when in a mode, enters mode from main
+                    if (this.mode === 'speed') {
+                        this.mode = 'main';
+                    } else if (this.mode === 'heading') {
+                        this.mode = 'main';
+                    } else if (this.mode === 'depth') {
+                        this.mode = 'main';
+                    } else if (this.mode === 'main') {
+                        this.mode = 'heading';
+                    }
+                    break;
+                    
+                case 'F6':
+                    if (this.mode === 'main') {
+                        this.mode = 'depth';
+                    } else if (this.mode === 'heading') {
+                        // F6 is right arrow in heading mode
+                        Ship.adjustHeading(+10);
+                    }
+                    break;
+                    
+                // Increment/Decrement controls
+                case 'F2':
+                    if (this.mode === 'speed') {
+                        Ship.adjustSpeed(+5);
+                    } else if (this.mode === 'depth') {
+                        Ship.adjustDepth(-100); // DEC = shallower
+                    }
+                    break;
+                    
+                case 'F8':
+                    if (this.mode === 'speed') {
+                        Ship.adjustSpeed(-5);
+                    } else if (this.mode === 'depth') {
+                        Ship.adjustDepth(+100); // INC = deeper
+                    }
+                    break;
+                }
+                
+                Display.updateInstruments();
+                this.updateSoftKeys();
+                this.updateDisplay();
+            },
+
+            handleEnter() {
+                if (!this.inputBuffer) return;
+                // Just echo command for now
+                this.scrollDisplay(`> ${this.inputBuffer}`);
+                this.scrollDisplay(`ACK`);
+                this.inputBuffer = '';
+                this.updateDisplay();
+            },
+
+            handleClear() {
+                this.inputBuffer = '';
+                this.scrollDisplay('CLEARED');
+                this.updateDisplay();
+            },
+
+            scrollDisplay(line) {
+                this.displayLines[2].textContent = this.displayLines[1].textContent;
+                this.displayLines[1].textContent = this.displayLines[0].textContent;
+                this.displayLines[0].textContent = line;
+            },
+
+            updateDisplay() {
+                // Clear all lines first
+                this.displayLines[0].textContent = '';
+                this.displayLines[1].textContent = '';
+                this.displayLines[2].textContent = '';
+                
+                if (this.mode === 'main') {
+                    // Show contextual info based on Ship display mode
+                    switch(Ship.displayMode) {
+                        case 'helm':
+                            this.displayLines[0].textContent = `${Ship.getTime('utc')}`;
+                            this.displayLines[1].textContent = '';
+                            this.displayLines[2].textContent = `34°N 118°W`;
+                            break;
+                        case 'external':
+                        case 'nav':
+                        case 'comms':
+                        case 'sensors':
+                        case 'engineering':
+                            this.displayLines[0].textContent = `Engineering`;
+                            this.displayLines[1].textContent = `${Ship.getTime('utc')}`;
+                            break;
+                    }
+                } else {
+                    // Show mode-specific info
+                    this.displayLines[0].textContent = `MODE: ${this.mode.toUpperCase()}`;
+                    
+                    if (this.mode === 'speed') {
+                        this.displayLines[1].textContent = `CUR: ${Ship.speed} kts`;
+                    } else if (this.mode === 'heading') {
+                        this.displayLines[1].textContent = `CUR: ${Ship.heading}°`;
+                    } else if (this.mode === 'depth') {
+                        this.displayLines[0].textContent = `DEP: ${Ship.targetDepth}m`;
+                        this.displayLines[1].textContent = `CUR: ${Ship.depth}m`;
+                    }
+                }
+                
+                // Show input buffer on line 2 if present
+                if (this.inputBuffer) {
+                    this.displayLines[2].textContent = `> ${this.inputBuffer}`;
+                }
+            }
+            };
+
         // ========================================
         // CONTROLLER - Event Handlers
         // ========================================
@@ -1573,12 +1928,10 @@
         // ========================================
         
         function updateClock() {
-            const now = new Date();
-            const time = [now.getHours(), now.getMinutes(), now.getSeconds()]
-                .map(n => String(n).padStart(2, '0'))
-                .join(':');
-            document.getElementById('mission-clock').textContent = 'Mission Time: ' + time;
+            document.getElementById('mission-clock').textContent = 
+                'Mission Time: ' + Ship.getTime('mission');
         }
+
         setInterval(updateClock, 1000);
         updateClock();
         
@@ -1587,6 +1940,7 @@
         // ========================================
         
         Controls.init();
+        MFD.init();
         
         // Update state and rates periodically
         let lastUpdateTime = Date.now();
@@ -1606,6 +1960,9 @@
             } else if (Ship.displayMode === 'nav') {
                 Display.updateScreen(); // Refresh nav screen with current values
             }
+
+            // Update MFD display to show live data
+            MFD.updateDisplay();
         }, 500); // Update every 500ms
     </script>
 </body>
