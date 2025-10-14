@@ -456,7 +456,6 @@
     </section>
 
     <script>
-        
         // ========================================
         // Color CONSTANTS
         // ========================================
@@ -473,6 +472,7 @@
             horizonSky: '#0066cc',
             horizonWater: '#8b4513'
         };
+
         // ========================================
         // Ship CONSTANTS
         // ========================================
@@ -520,7 +520,6 @@
             radio: true,
             displayMode: 'helm',
 
-            // Track previous values for rate calculations
             previousSpeed: 15,
             previousDepth: 1000,
             previousHeading: 270,
@@ -528,39 +527,16 @@
             depthRate: 0,
             headingRate: 0,
 
-            // Target values
             targetSpeed: 15,
             targetDepth: 1000,
             targetHeading: 270,
 
-            // Position tracking (starting position: off coast of Los Angeles)
-            lat: 33.7,           // Latitude (degrees, + = North, - = South)
-            lon: -118.5,         // Longitude (degrees, + = East, - = West)
+            lat: 33.7,
+            lon: -118.5,
             lastPositionUpdate: Date.now(),
 
-            // Navigation Display settings
             ndRange: 10,
             ndRangeOptions: CONFIG.ND_RANGES,
-
-            // Legacy - kept for ND click compatibility
-            addWaypointFromND(bearing, distance) {
-                // Convert bearing/distance from ship to lat/lon
-                const distanceRad = distance / 3440.065; // nm to radians
-                const bearingRad = bearing * Math.PI / 180;
-                const lat1 = this.lat * Math.PI / 180;
-                const lon1 = this.lon * Math.PI / 180;
-                
-                const lat2 = Math.asin(Math.sin(lat1) * Math.cos(distanceRad) +
-                                    Math.cos(lat1) * Math.sin(distanceRad) * Math.cos(bearingRad));
-                const lon2 = lon1 + Math.atan2(Math.sin(bearingRad) * Math.sin(distanceRad) * Math.cos(lat1),
-                                            Math.cos(distanceRad) - Math.sin(lat1) * Math.sin(lat2));
-                
-                const lat = lat2 * 180 / Math.PI;
-                const lon = lon2 * 180 / Math.PI;
-                
-                WaypointSystem.createWaypoint(null, lat, lon, this.depth, 'NAVIGATION', 'WAYPOINT');
-                console.log(`Waypoint added: ${bearing}° @ ${distance}nm`);
-            },
 
             missionStartTime: Date.now(),
             
@@ -568,7 +544,6 @@
                 const currentIndex = this.ndRangeOptions.indexOf(this.ndRange);
                 if (currentIndex < this.ndRangeOptions.length - 1) {
                     this.ndRange = this.ndRangeOptions[currentIndex + 1];
-                    console.log(`ND Range: ${this.ndRange}nm`);
                 }
             },
 
@@ -576,31 +551,19 @@
                 const currentIndex = this.ndRangeOptions.indexOf(this.ndRange);
                 if (currentIndex > 0) {
                     this.ndRange = this.ndRangeOptions[currentIndex - 1];
-                    console.log(`ND Range: ${this.ndRange}nm`);
                 }
             },
             
             adjustSpeed(delta) {
-                this.targetSpeed = Utils.clamp(
-                    this.targetSpeed + delta,
-                    CONFIG.SPEED.MIN,
-                    CONFIG.SPEED.MAX
-                );
-                console.log(`New speed target: ${this.targetSpeed} knots`);
+                this.targetSpeed = Utils.clamp(this.targetSpeed + delta, CONFIG.SPEED.MIN, CONFIG.SPEED.MAX);
             },
             
             adjustDepth(delta) {
-                this.targetDepth = Utils.clamp(
-                    this.targetDepth + delta,
-                    CONFIG.DEPTH.MIN,
-                    CONFIG.DEPTH.MAX
-                );
-                console.log(`New depth target: ${this.targetDepth}m`);
+                this.targetDepth = Utils.clamp(this.targetDepth + delta, CONFIG.DEPTH.MIN, CONFIG.DEPTH.MAX);
             },
 
             adjustHeading(delta) {
                 this.targetHeading = Utils.normalizeHeading(this.targetHeading + delta);
-                console.log(`New heading target: ${this.targetHeading}°`);
             },
 
             updateRates(delta) {
@@ -614,20 +577,8 @@
 
             updateState(delta) {
                 const updates = [
-                    { 
-                        current: 'speed', 
-                        target: 'targetSpeed', 
-                        maxRate: CONFIG.SPEED.MAX_RATE,
-                        min: CONFIG.SPEED.MIN,
-                        max: CONFIG.SPEED.MAX
-                    },
-                    { 
-                        current: 'depth', 
-                        target: 'targetDepth', 
-                        maxRate: CONFIG.DEPTH.MAX_RATE,
-                        min: CONFIG.DEPTH.MIN,
-                        max: CONFIG.DEPTH.MAX
-                    }
+                    { current: 'speed', target: 'targetSpeed', maxRate: CONFIG.SPEED.MAX_RATE, min: CONFIG.SPEED.MIN, max: CONFIG.SPEED.MAX },
+                    { current: 'depth', target: 'targetDepth', maxRate: CONFIG.DEPTH.MAX_RATE, min: CONFIG.DEPTH.MIN, max: CONFIG.DEPTH.MAX }
                 ];
                 
                 updates.forEach(({ current, target, maxRate, min, max }) => {
@@ -636,122 +587,60 @@
                     this[current] = Utils.clamp(Math.round(this[current] + step), min, max);
                 });
                 
-                // Heading needs special circular logic
                 const headingDiff = Utils.shortestAngle(this.heading, this.targetHeading);
-                const headingStep = Math.sign(headingDiff) * 
-                    Math.min(Math.abs(headingDiff), CONFIG.HEADING.MAX_RATE * delta);
+                const headingStep = Math.sign(headingDiff) * Math.min(Math.abs(headingDiff), CONFIG.HEADING.MAX_RATE * delta);
                 this.heading = Utils.normalizeHeading(Math.round(this.heading + headingStep));
 
-                // Check crush depth
-                if (this.depth > CONFIG.DEPTH.CRUSH && !this.crushWarned) {
-                    console.warn('WARNING: Past crush depth!');
-                    this.crushWarned = true;
-                }
                 if (this.depth > CONFIG.DEPTH.CRUSH) {
                     this.hullIntegrity = Math.max(0, this.hullIntegrity - 10 * delta);
                 }
             },
             
-            toggleLights() {
-                this.lights = !this.lights;
-                console.log(`Lights: ${this.lights ? 'ON' : 'OFF'}`);
-            },
-            
-            toggleSonar() {
-                this.sonar = !this.sonar;
-                console.log(`Sonar: ${this.sonar ? 'ACTIVE' : 'STANDBY'}`);
-            },
-            
-            setDisplayMode(mode) {
-                this.displayMode = mode;
-                console.log(`Display mode: ${mode.toUpperCase()}`);
-            },
+            toggleLights() { this.lights = !this.lights; },
+            toggleSonar() { this.sonar = !this.sonar; },
+            setDisplayMode(mode) { this.displayMode = mode; },
 
             getTime(type = 'local', includeDate = false) {
                 const now = new Date();
                 
-                switch(type) {
-                    case 'utc':
-                        const utcTime = [
-                            now.getUTCHours(),
-                            now.getUTCMinutes(),
-                            now.getUTCSeconds()
-                        ].map(n => String(n).padStart(2, '0')).join(':');
-                        
-                        if (includeDate) {
-                            const utcDate = [
-                                now.getUTCFullYear(),
-                                String(now.getUTCMonth() + 1).padStart(2, '0'),
-                                String(now.getUTCDate()).padStart(2, '0')
-                            ].join('-');
-                            return `${utcDate} ${utcTime} UTC`;
-                        }
-                        return `${utcTime} UTC`;
-                        
-                    case 'local':
-                        const localTime = [
-                            now.getHours(),
-                            now.getMinutes(),
-                            now.getSeconds()
-                        ].map(n => String(n).padStart(2, '0')).join(':');
-                        
-                        if (includeDate) {
-                            const localDate = [
-                                now.getFullYear(),
-                                String(now.getMonth() + 1).padStart(2, '0'),
-                                String(now.getDate()).padStart(2, '0')
-                            ].join('-');
-                            return `${localDate} ${localTime}`;
-                        }
-                        return localTime;
-                        
-                    case 'mission':
-                        const elapsed = now - this.missionStartTime;
-                        const hours = Math.floor(elapsed / 3600000);
-                        const minutes = Math.floor((elapsed % 3600000) / 60000);
-                        const seconds = Math.floor((elapsed % 60000) / 1000);
-                        
-                        return [hours, minutes, seconds]
-                            .map(n => String(n).padStart(2, '0'))
-                            .join(':');
-                        
-                    default:
-                        return this.getTime('local', includeDate);
+                if (type === 'utc') {
+                    const utcTime = [now.getUTCHours(), now.getUTCMinutes(), now.getUTCSeconds()]
+                        .map(n => String(n).padStart(2, '0')).join(':');
+                    return includeDate ? `${now.toISOString().split('T')[0]} ${utcTime} UTC` : `${utcTime} UTC`;
+                } else if (type === 'mission') {
+                    const elapsed = now - this.missionStartTime;
+                    const hours = Math.floor(elapsed / 3600000);
+                    const minutes = Math.floor((elapsed % 3600000) / 60000);
+                    const seconds = Math.floor((elapsed % 60000) / 1000);
+                    return [hours, minutes, seconds].map(n => String(n).padStart(2, '0')).join(':');
                 }
+                
+                const localTime = [now.getHours(), now.getMinutes(), now.getSeconds()]
+                    .map(n => String(n).padStart(2, '0')).join(':');
+                return includeDate ? `${now.toLocaleDateString()} ${localTime}` : localTime;
             },
 
-            // Possition tracking
             updatePosition() {
                 const now = Date.now();
-                const deltaTime = (now - this.lastPositionUpdate) / 1000; // seconds
+                const deltaTime = (now - this.lastPositionUpdate) / 1000;
                 this.lastPositionUpdate = now;
                 
-                // Calculate distance traveled in nautical miles
-                const distanceNm = (this.speed * deltaTime) / 3600; // speed in knots, time in seconds
-                
-                // Convert heading to radians and calculate position change
+                const distanceNm = (this.speed * deltaTime) / 3600;
                 const headingRad = this.heading * Math.PI / 180;
                 
-                // Change in position (approximate, using simple flat-earth model for now)
-                // 1 nautical mile = 1/60 degree of latitude
-                // 1 nautical mile longitude = 1/(60 * cos(lat)) degrees
                 const deltaLat = (distanceNm / 60) * Math.cos(headingRad);
                 const deltaLon = (distanceNm / 60) * Math.sin(headingRad) / Math.cos(this.lat * Math.PI / 180);
                 
                 this.lat += deltaLat;
                 this.lon += deltaLon;
                 
-                // Wrap longitude to -180 to 180
                 if (this.lon > 180) this.lon -= 360;
                 if (this.lon < -180) this.lon += 360;
-                
-                // Clamp latitude to -90 to 90
                 this.lat = Utils.clamp(this.lat, -90, 90);
             },
 
             formatPosition(includeDMS = false) {
                 if (includeDMS) {
-                    // Convert to degrees/minutes/seconds format
                     const latDeg = Math.floor(Math.abs(this.lat));
                     const latMin = Math.floor((Math.abs(this.lat) - latDeg) * 60);
                     const latSec = ((Math.abs(this.lat) - latDeg - latMin/60) * 3600).toFixed(1);
@@ -765,7 +654,6 @@
                     return `${latDeg}°${latMin}'${latSec}"${latDir} ${lonDeg}°${lonMin}'${lonSec}"${lonDir}`;
                 }
                 
-                // Decimal format
                 const latStr = Math.abs(this.lat).toFixed(4) + (this.lat >= 0 ? '°N' : '°S');
                 const lonStr = Math.abs(this.lon).toFixed(4) + (this.lon >= 0 ? '°E' : '°W');
                 return `${latStr} ${lonStr}`;
@@ -781,36 +669,23 @@
             nextId: 1,
             activeWaypointId: null,
             
-            // Waypoint categories and their properties
             categories: {
-                NAVIGATION: {
-                    color: '#ffffff',
-                    types: ['WAYPOINT', 'TURN', 'BOUNDARY', 'GATE']
-                },
-                CONTROL: {
-                    color: '#64ffda',
-                    types: ['WRECK', 'REEF', 'HARBOR', 'HAZARD', 'MARKER']
-                },
-                RESEARCH: {
-                    color: '#ffa500',
-                    types: ['SURVEY', 'SAMPLE', 'ANOMALY', 'STATION']
-                }
+                NAVIGATION: { color: '#ffffff', types: ['WAYPOINT', 'TURN', 'BOUNDARY', 'GATE'] },
+                CONTROL: { color: '#64ffda', types: ['WRECK', 'REEF', 'HARBOR', 'HAZARD', 'MARKER'] },
+                RESEARCH: { color: '#ffa500', types: ['SURVEY', 'SAMPLE', 'ANOMALY', 'STATION'] }
             },
             
             createWaypoint(name, lat, lon, depth, category, type) {
                 const waypoint = {
                     id: this.nextId++,
                     name: name || `WPT${String(this.nextId - 1).padStart(3, '0')}`,
-                    lat: lat,
-                    lon: lon,
+                    lat, lon,
                     depth: depth || 0,
                     category: category || 'NAVIGATION',
                     type: type || 'WAYPOINT',
                     created: Date.now()
                 };
-                
                 this.waypoints.push(waypoint);
-                console.log(`Waypoint created: ${waypoint.name}`);
                 return waypoint;
             },
             
@@ -818,10 +693,7 @@
                 const index = this.waypoints.findIndex(w => w.id === id);
                 if (index !== -1) {
                     const deleted = this.waypoints.splice(index, 1)[0];
-                    if (this.activeWaypointId === id) {
-                        this.activeWaypointId = null;
-                    }
-                    console.log(`Waypoint deleted: ${deleted.name}`);
+                    if (this.activeWaypointId === id) this.activeWaypointId = null;
                     return true;
                 }
                 return false;
@@ -831,51 +703,28 @@
                 return this.waypoints.find(w => w.id === id);
             },
             
-            updateWaypoint(id, updates) {
-                const waypoint = this.getWaypoint(id);
-                if (waypoint) {
-                    Object.assign(waypoint, updates);
-                    console.log(`Waypoint updated: ${waypoint.name}`);
-                    return waypoint;
-                }
-                return null;
-            },
-            
             setActiveWaypoint(id) {
                 if (this.getWaypoint(id)) {
                     this.activeWaypointId = id;
-                    console.log(`Active waypoint: ${this.getWaypoint(id).name}`);
                     return true;
                 }
                 return false;
             },
             
-            clearActiveWaypoint() {
-                this.activeWaypointId = null;
-                console.log('Active waypoint cleared');
-            },
-            
             calculateBearingDistance(fromLat, fromLon, toLat, toLon) {
-                // Convert to radians
                 const lat1 = fromLat * Math.PI / 180;
                 const lat2 = toLat * Math.PI / 180;
                 const dLon = (toLon - fromLon) * Math.PI / 180;
                 
-                // Calculate bearing
                 const y = Math.sin(dLon) * Math.cos(lat2);
-                const x = Math.cos(lat1) * Math.sin(lat2) - 
-                        Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLon);
+                const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLon);
                 let bearing = Math.atan2(y, x) * 180 / Math.PI;
-                bearing = (bearing + 360) % 360; // Normalize to 0-360
+                bearing = (bearing + 360) % 360;
                 
-                // Calculate distance (Haversine formula)
                 const dLat = lat2 - lat1;
-                const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
-                        Math.cos(lat1) * Math.cos(lat2) *
-                        Math.sin(dLon/2) * Math.sin(dLon/2);
+                const a = Math.sin(dLat/2) * Math.sin(dLat/2) + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon/2) * Math.sin(dLon/2);
                 const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
-                const R = 3440.065; // Earth radius in nautical miles
-                const distance = R * c;
+                const distance = 3440.065 * c;
                 
                 return { bearing: Math.round(bearing), distance: distance.toFixed(1) };
             },
@@ -884,17 +733,8 @@
                 const waypoint = this.getWaypoint(waypointId);
                 if (!waypoint) return null;
                 
-                const { bearing, distance } = this.calculateBearingDistance(
-                    Ship.lat, Ship.lon,
-                    waypoint.lat, waypoint.lon
-                );
-                
-                return {
-                    ...waypoint,
-                    bearing,
-                    distance,
-                    isActive: this.activeWaypointId === waypointId
-                };
+                const { bearing, distance } = this.calculateBearingDistance(Ship.lat, Ship.lon, waypoint.lat, waypoint.lon);
+                return { ...waypoint, bearing, distance, isActive: this.activeWaypointId === waypointId };
             },
             
             getAllWaypointsWithInfo() {
@@ -902,15 +742,264 @@
             },
             
             validateLatLon(lat, lon) {
-                // Basic validation
                 if (lat < -90 || lat > 90) return { valid: false, error: 'LAT: -90 to 90' };
                 if (lon < -180 || lon > 180) return { valid: false, error: 'LON: -180 to 180' };
-                
-                // Optional: Restrict to Pacific Ocean region (rough bounds)
-                // if (lat < -60 || lat > 60) return { valid: false, error: 'OUT OF RANGE' };
-                // if (lon < -180 || lon > -60) return { valid: false, error: 'OUT OF RANGE' };
-                
                 return { valid: true };
+            },
+
+            directTo(waypointId) {
+                const waypoint = this.getWaypoint(waypointId);
+                if (!waypoint) return false;
+                
+                const { bearing } = this.calculateBearingDistance(Ship.lat, Ship.lon, waypoint.lat, waypoint.lon);
+                this.setActiveWaypoint(waypointId);
+                Ship.targetHeading = bearing;
+                Ship.targetDepth = waypoint.depth;
+                return true;
+            }
+        };
+
+        // ========================================
+        // SHARED NAVIGATION DISPLAY RENDERER
+        // ========================================
+
+        const NDRenderer = {
+            drawCompassRose(ctx, radius) {
+                ctx.strokeStyle = COLORS.textWhite;
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(0, 0, radius, 0, Math.PI * 2);
+                ctx.stroke();
+
+                ctx.fillStyle = COLORS.textWhite;
+                ctx.font = '16px Courier New';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+
+                for (let deg = 0; deg < 360; deg += 10) {
+                    const angle = deg * Math.PI / 180;
+                    const x1 = Math.cos(angle) * radius;
+                    const y1 = Math.sin(angle) * radius;
+                    const tickLength = (deg % 30 === 0) ? 20 : 10;
+                    const x2 = Math.cos(angle) * (radius - tickLength);
+                    const y2 = Math.sin(angle) * (radius - tickLength);
+
+                    ctx.beginPath();
+                    ctx.moveTo(x1, y1);
+                    ctx.lineTo(x2, y2);
+                    ctx.stroke();
+
+                    if (deg % 30 === 0) {
+                        const textX = Math.cos(angle) * (radius - 35);
+                        const textY = Math.sin(angle) * (radius - 35);
+                        const displayDeg = deg === 0 ? 360 : deg;
+
+                        ctx.save();
+                        ctx.translate(textX, textY);
+                        ctx.rotate(angle + Math.PI / 2);
+                        ctx.fillText(displayDeg.toString(), 0, 0);
+                        ctx.restore();
+                    }
+                }
+
+                const cardinals = [
+                    { dir: 'N', angle: 0 }, { dir: 'E', angle: 90 },
+                    { dir: 'S', angle: 180 }, { dir: 'W', angle: 270 }
+                ];
+
+                ctx.font = 'bold 24px Arial';
+                cardinals.forEach(({ dir, angle }) => {
+                    const rad = angle * Math.PI / 180;
+                    const x = Math.cos(rad) * (radius - 60);
+                    const y = Math.sin(rad) * (radius - 60);
+                    ctx.save();
+                    ctx.translate(x, y);
+                    ctx.rotate(rad + Math.PI / 2);
+                    ctx.fillText(dir, 0, 0);
+                    ctx.restore();
+                });
+            },
+            
+            drawRangeRings(ctx, centerX, centerY, radius, range) {
+                ctx.strokeStyle = COLORS.textGray;
+                ctx.lineWidth = 1;
+                ctx.setLineDash([5, 5]);
+
+                for (let i = 1; i < 4; i++) {
+                    const ringRadius = (i / 4) * radius;
+                    ctx.beginPath();
+                    ctx.arc(centerX, centerY, ringRadius, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+
+                ctx.setLineDash([]);
+                ctx.fillStyle = COLORS.textGray;
+                ctx.font = '13px Courier New';
+                ctx.textAlign = 'center';
+
+                const labelAngles = [-135 * Math.PI / 180, -45 * Math.PI / 180];
+                labelAngles.forEach(angle => {
+                    for (let i = 1; i < 4; i++) {
+                        const ringRadius = (i / 4) * radius;
+                        const distance = (i / 4) * range;
+                        const x = centerX + Math.cos(angle) * ringRadius;
+                        const y = centerY + Math.sin(angle) * ringRadius;
+                        ctx.fillText(distance.toFixed(1), x, y);
+                    }
+                });
+            },
+            
+            drawWaypoints(ctx, centerX, centerY, radius, range, heading, showLabels = true) {
+                if (!WaypointSystem.waypoints.length) return;
+                
+                WaypointSystem.waypoints.forEach(waypoint => {
+                    const { bearing, distance } = WaypointSystem.calculateBearingDistance(Ship.lat, Ship.lon, waypoint.lat, waypoint.lon);
+                    if (distance > range) return;
+                    
+                    const angle = (bearing - heading) * Math.PI / 180;
+                    const distPx = (distance / range) * radius;
+                    const x = centerX + Math.sin(angle) * distPx;
+                    const y = centerY - Math.cos(angle) * distPx;
+                    
+                    const color = WaypointSystem.categories[waypoint.category]?.color || COLORS.textWhite;
+                    const isActive = waypoint.id === WaypointSystem.activeWaypointId;
+                    
+                    ctx.fillStyle = color;
+                    ctx.strokeStyle = color;
+                    ctx.lineWidth = 2;
+                    
+                    if (isActive) {
+                        ctx.beginPath();
+                        ctx.arc(x, y, 10, 0, Math.PI * 2);
+                        ctx.stroke();
+                        
+                        ctx.setLineDash([5, 5]);
+                        ctx.beginPath();
+                        ctx.moveTo(centerX, centerY);
+                        ctx.lineTo(x, y);
+                        ctx.stroke();
+                        ctx.setLineDash([]);
+                    }
+                    
+                    this.drawWaypointSymbol(ctx, x, y, waypoint.type, color, isActive);
+                    
+                    if (showLabels) {
+                        ctx.font = isActive ? 'bold 12px Courier New' : '11px Courier New';
+                        ctx.textAlign = 'center';
+                        ctx.fillText(waypoint.name, x, y - 12);
+                        
+                        if (isActive) {
+                            ctx.font = '10px Courier New';
+                            ctx.fillText(`${bearing}° ${distance}nm`, x, y + 18);
+                        }
+                    }
+                });
+            },
+            
+            drawWaypointSymbol(ctx, x, y, type, color, isActive) {
+                const size = isActive ? 6 : 5;
+                ctx.fillStyle = color;
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 2;
+                
+                if (['WAYPOINT', 'TURN', 'GATE', 'BOUNDARY'].includes(type)) {
+                    ctx.beginPath();
+                    ctx.moveTo(x, y - size);
+                    ctx.lineTo(x + size, y);
+                    ctx.lineTo(x, y + size);
+                    ctx.lineTo(x - size, y);
+                    ctx.closePath();
+                    ctx.fill();
+                } else if (['WRECK', 'REEF', 'HAZARD'].includes(type)) {
+                    ctx.beginPath();
+                    ctx.moveTo(x, y - size);
+                    ctx.lineTo(x + size, y + size);
+                    ctx.lineTo(x - size, y + size);
+                    ctx.closePath();
+                    ctx.fill();
+                } else if (['HARBOR', 'MARKER'].includes(type)) {
+                    ctx.fillRect(x - size, y - size, size * 2, size * 2);
+                } else {
+                    ctx.beginPath();
+                    ctx.arc(x, y, size, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            },
+            
+            drawOwnship(ctx, centerX, centerY, size = 'normal') {
+                const scale = size === 'large' ? 1.2 : 1;
+                ctx.strokeStyle = COLORS.textWhite;
+                ctx.fillStyle = COLORS.screenBg;
+                ctx.lineWidth = size === 'large' ? 3 : 2;
+
+                ctx.beginPath();
+                ctx.moveTo(centerX, centerY - 12 * scale);
+                ctx.lineTo(centerX + 10 * scale, centerY + 12 * scale);
+                ctx.lineTo(centerX - 10 * scale, centerY + 12 * scale);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+            },
+            
+            drawHeadingBox(ctx, centerX, centerY, heading, boxY = 25) {
+                const boxWidth = 70, boxHeight = 35;
+                const boxX = centerX - boxWidth / 2;
+
+                ctx.fillStyle = COLORS.secondaryBg;
+                ctx.fillRect(boxX, boxY, boxWidth, boxHeight);
+                ctx.strokeStyle = COLORS.textWhite;
+                ctx.lineWidth = 2;
+                ctx.strokeRect(boxX, boxY, boxWidth, boxHeight);
+
+                ctx.fillStyle = COLORS.primaryGreen;
+                ctx.font = 'bold 20px Courier New';
+                ctx.textAlign = 'center';
+                ctx.fillText(heading, centerX, boxY + boxHeight / 2 + 7);
+
+                ctx.strokeStyle = COLORS.textGray;
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(centerX, boxY + boxHeight);
+                ctx.lineTo(centerX, centerY);
+                ctx.stroke();
+            },
+            
+            handleNDClick(event, canvas) {
+                const rect = canvas.getBoundingClientRect();
+                const x = event.clientX - rect.left;
+                const y = event.clientY - rect.top;
+                
+                const centerX = canvas.width / 2;
+                const centerY = canvas.height / 2;
+                const relX = x - centerX;
+                const relY = y - centerY;
+                
+                const angle = Math.atan2(relX, -relY) * 180 / Math.PI;
+                const bearing = Utils.normalizeHeading(Ship.heading + angle);
+                const radius = Math.min(canvas.width, canvas.height) / 2 - 30;
+                const distance = Math.sqrt(relX * relX + relY * relY) / radius * Ship.ndRange;
+                
+                // Convert to lat/lon and create waypoint
+                const distanceRad = distance / 3440.065;
+                const bearingRad = bearing * Math.PI / 180;
+                const lat1 = Ship.lat * Math.PI / 180;
+                const lon1 = Ship.lon * Math.PI / 180;
+                
+                const lat2 = Math.asin(Math.sin(lat1) * Math.cos(distanceRad) + Math.cos(lat1) * Math.sin(distanceRad) * Math.cos(bearingRad));
+                const lon2 = lon1 + Math.atan2(Math.sin(bearingRad) * Math.sin(distanceRad) * Math.cos(lat1), Math.cos(distanceRad) - Math.sin(lat1) * Math.sin(lat2));
+                
+                const lat = lat2 * 180 / Math.PI;
+                const lon = lon2 * 180 / Math.PI;
+                
+                WaypointSystem.createWaypoint(null, lat, lon, Ship.depth, 'NAVIGATION', 'WAYPOINT');
+                
+                // Refresh displays
+                if (Ship.displayMode === 'nav') {
+                    NavFMC.update();
+                    NavDisplay.draw();
+                } else {
+                    Instruments.drawNavigationDisplay();
+                }
             }
         };
         
@@ -919,22 +1008,18 @@
         // ========================================
 
         const Display = {
-            // Cache DOM elements
             screen: document.getElementById('main-screen'),
             screenContent: document.getElementById('main-screen-content'),
             
             updateAll() {
                 this.updateScreen();
                 this.updateButtons();
-                this.updateModeButtons();
             },
             
             updateScreen() {
-                // Lights effect only in external view
                 this.screen.style.backgroundColor = 
                     (Ship.displayMode === 'external' && Ship.lights) ? '#1a3a52' : COLORS.screenBg;
                 
-                // Render based on mode
                 const renderMethod = this[`render${Ship.displayMode.charAt(0).toUpperCase() + Ship.displayMode.slice(1)}`];
                 if (renderMethod) renderMethod.call(this);
             },
@@ -1002,31 +1087,22 @@
             renderNav() {
                 this.screenContent.innerHTML = `
                     <div style="display: flex; height: 100%; gap: 10px;">
-                        <!-- Left 30%: FMC-style Display -->
                         <div id="nav-fmc" style="width: 30%; display: flex; flex-direction: column; gap: 5px;">
-                            <!-- FMC Screen -->
                             <div style="background-color: ${COLORS.screenBg}; border: 2px solid ${COLORS.primaryCyan}; 
                                         padding: 10px; flex-grow: 1; overflow-y: auto; font-family: 'Courier New', monospace;">
-                                <div id="fmc-content" style="color: ${COLORS.primaryCyan}; font-size: 12px; line-height: 1.4;">
-                                    <!-- Content will be populated by NavFMC.update() -->
-                                </div>
+                                <div id="fmc-content" style="color: ${COLORS.primaryCyan}; font-size: 12px; line-height: 1.4;"></div>
                             </div>
-                            
-                            <!-- FMC Soft Keys -->
                             <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 3px;">
                                 <button id="fmc-prev" style="font-size: 11px; padding: 5px;">◄ PREV</button>
                                 <button id="fmc-next" style="font-size: 11px; padding: 5px;">NEXT ►</button>
                             </div>
                         </div>
-                        
-                        <!-- Right 70%: Enlarged Navigation Display -->
                         <div style="width: 70%; display: flex; align-items: center; justify-content: center;">
                             <canvas id="canvas-nav-nd" width="500" height="500"></canvas>
                         </div>
                     </div>
                 `;
                 
-                // Initialize the nav ND and FMC
                 NavDisplay.init();
                 NavFMC.init();
             },
@@ -1038,65 +1114,21 @@
                         <p>Hull Integrity: ${Ship.hullIntegrity}%</p>
                         <p>Power Systems: ${Ship.power ? 'NOMINAL' : 'OFFLINE'}</p>
                         <p>Life Support: ${Ship.lifeSupport ? 'OPTIMAL' : 'CRITICAL'}</p>
-                        <p>[Detailed engineering systems - To be implemented]</p>
                     </div>
                 `;
             },
             
             updateButtons() {
-                // Clear all mode button active states
-                document.querySelectorAll('#display-selector button').forEach(btn => {
-                    btn.classList.remove('active');
-                });
+                document.querySelectorAll('#display-selector button').forEach(btn => btn.classList.remove('active'));
                 
-                // Set active mode button
-                const modeButtonId = `btn-${Ship.displayMode}`;
-                const activeBtn = document.getElementById(modeButtonId);
+                const activeBtn = document.getElementById(`btn-${Ship.displayMode}`);
                 if (activeBtn) activeBtn.classList.add('active');
                 
-                // Update control buttons
                 document.getElementById('btn-lights').classList.toggle('active', Ship.lights);
                 document.getElementById('btn-sonar').classList.toggle('active', Ship.sonar);
-            },
-
-            updateModeButtons() {
-                const modeButtonsDiv = document.getElementById('mode-buttons');
-                if (!modeButtonsDiv) return;
-                
-                modeButtonsDiv.innerHTML = '';
-                
-                // Only helm mode has special buttons currently
-                if (Ship.displayMode === 'helm') {
-                    const createButton = (text, handler) => {
-                        const btn = document.createElement('button');
-                        btn.textContent = text;
-                        btn.onclick = handler;
-                        return btn;
-                    };
-                    
-                    modeButtonsDiv.appendChild(createButton('RNG -', () => {
-                        Ship.decreaseNDRange();
-                        this.updateModeButtons();
-                        Instruments.drawNavigationDisplay();
-                    }));
-                    
-                    modeButtonsDiv.appendChild(createButton('RNG +', () => {
-                        Ship.increaseNDRange();
-                        this.updateModeButtons();
-                        Instruments.drawNavigationDisplay();
-                    }));
-                }
-            },
-
-            updateInstruments() {
-                if (Ship.displayMode === 'helm') {
-                    Instruments.drawSpeedTape();
-                    Instruments.drawDepthTape();
-                    Instruments.drawHeadingTape();
-                }
             }
         };
-        
+
         // ========================================
         // INSTRUMENTS - PFD Canvas Drawings
         // ========================================
@@ -1109,24 +1141,14 @@
             ndCtx: null,
             
             init() {
-                const canvases = {
-                    speed: 'canvas-speed',
-                    depth: 'canvas-depth',
-                    horizon: 'canvas-horizon',
-                    heading: 'canvas-heading',
-                    nd: 'canvas-nd'
-                };
-                
+                const canvases = { speed: 'canvas-speed', depth: 'canvas-depth', horizon: 'canvas-horizon', heading: 'canvas-heading', nd: 'canvas-nd' };
                 Object.entries(canvases).forEach(([key, id]) => {
                     const canvas = document.getElementById(id);
                     if (canvas) this[`${key}Ctx`] = canvas.getContext('2d');
                 });
                 
-                // Click handler for ND waypoints
                 const ndCanvas = document.getElementById('canvas-nd');
-                if (ndCanvas) {
-                    ndCanvas.onclick = (e) => this.handleNDClick(e);
-                }
+                if (ndCanvas) ndCanvas.onclick = (e) => NDRenderer.handleNDClick(e, ndCanvas);
             },
             
             drawAll() {
@@ -1140,30 +1162,22 @@
             drawTape(ctx, config) {
                 if (!ctx) return;
                 
-                const { value, target, range, step, pixelsPerUnit, majorInterval, 
-                        formatValue, isReversed } = config;
-                
+                const { value, target, range, step, pixelsPerUnit, majorInterval, formatValue, isReversed } = config;
                 const canvas = ctx.canvas;
-                const w = canvas.width;
-                const h = canvas.height;
-                const cy = h / 2;
+                const w = canvas.width, h = canvas.height, cy = h / 2;
                 
-                // Clear canvas
                 ctx.fillStyle = COLORS.screenBg;
                 ctx.fillRect(0, 0, w, h);
                 
-                // Setup drawing context
                 ctx.strokeStyle = COLORS.primaryCyan;
                 ctx.fillStyle = COLORS.primaryCyan;
                 ctx.font = '14px Courier New';
                 ctx.textAlign = 'right';
                 ctx.lineWidth = 1;
                 
-                // Calculate range
                 const start = Math.floor((value - range) / step) * step;
                 const end = Math.ceil((value + range) / step) * step;
                 
-                // Draw tape marks
                 for (let val = start; val <= end; val += step) {
                     if (val < 0 && config.noNegative) continue;
                     
@@ -1171,20 +1185,17 @@
                     const y = cy + offset;
                     
                     if (y > 10 && y < h - 10) {
-                        // Tick mark
                         ctx.beginPath();
                         ctx.moveTo(w - 15, y);
                         ctx.lineTo(w - 5, y);
                         ctx.stroke();
                         
-                        // Major tick label
                         if (val % majorInterval === 0) {
                             ctx.fillText(formatValue(val), w - 18, y + 4);
                         }
                     }
                 }
                 
-                // Draw target bug
                 if (target !== null) {
                     const bugY = cy + (target - value) * pixelsPerUnit * (isReversed ? 1 : -1);
                     if (bugY > 0 && bugY < h) {
@@ -1201,7 +1212,6 @@
                     }
                 }
                 
-                // Current value box
                 ctx.fillStyle = COLORS.secondaryBg;
                 ctx.fillRect(0, cy - 18, w, 36);
                 ctx.strokeStyle = COLORS.primaryGreen;
@@ -1213,7 +1223,6 @@
                 ctx.textAlign = 'center';
                 ctx.fillText(formatValue(value), w / 2, cy + 6);
                 
-                // Draw trend arrow if configured
                 if (config.rate !== undefined && Math.abs(config.rate) > config.rateThreshold) {
                     this.drawTrendArrow(ctx, config.rate, cy, w, h, isReversed);
                 }
@@ -1228,7 +1237,6 @@
                 ctx.fillStyle = isIncreasing ? COLORS.primaryGreen : COLORS.errorRed;
                 ctx.lineWidth = 2;
                 
-                // Arrow direction
                 ctx.beginPath();
                 if (isIncreasing) {
                     ctx.moveTo(arrowX, arrowBaseY - 8);
@@ -1242,7 +1250,6 @@
                 ctx.closePath();
                 ctx.fill();
                 
-                // Rate value
                 ctx.font = '9px Courier New';
                 ctx.textAlign = isReversed ? 'left' : 'right';
                 ctx.fillText(Math.abs(rate).toFixed(1), arrowX + (isReversed ? -3 : 3), arrowBaseY + 12);
@@ -1250,32 +1257,17 @@
 
             drawSpeedTape() {
                 this.drawTape(this.speedCtx, {
-                    value: Ship.speed,
-                    target: Ship.targetSpeed,
-                    range: 30,
-                    step: 5,
-                    pixelsPerUnit: 6,
-                    majorInterval: 10,
-                    formatValue: v => v.toString(),
-                    isReversed: false,
-                    rate: Ship.speedRate,
-                    rateThreshold: 0.1
+                    value: Ship.speed, target: Ship.targetSpeed, range: 30, step: 5,
+                    pixelsPerUnit: 6, majorInterval: 10, formatValue: v => v.toString(),
+                    isReversed: false, rate: Ship.speedRate, rateThreshold: 0.1
                 });
             },
             
             drawDepthTape() {
                 this.drawTape(this.depthCtx, {
-                    value: Ship.depth,
-                    target: Ship.targetDepth,
-                    range: 500,
-                    step: 100,
-                    pixelsPerUnit: 0.3,
-                    majorInterval: 200,
-                    formatValue: v => v.toString(),
-                    isReversed: true,
-                    noNegative: true,
-                    rate: Ship.depthRate,
-                    rateThreshold: 0.5
+                    value: Ship.depth, target: Ship.targetDepth, range: 500, step: 100,
+                    pixelsPerUnit: 0.3, majorInterval: 200, formatValue: v => v.toString(),
+                    isReversed: true, noNegative: true, rate: Ship.depthRate, rateThreshold: 0.5
                 });
             },
             
@@ -1291,13 +1283,11 @@
                 
                 const pitch = Math.sin(Date.now() / 1500) * 15;
                 
-                // Sky and water
                 ctx.fillStyle = COLORS.horizonSky;
                 ctx.fillRect(0, 0, canvas.width, centerY + pitch);
                 ctx.fillStyle = COLORS.horizonWater;
                 ctx.fillRect(0, centerY + pitch, canvas.width, canvas.height);
                 
-                // Horizon line
                 ctx.strokeStyle = COLORS.primaryCyan;
                 ctx.lineWidth = 2;
                 ctx.beginPath();
@@ -1305,7 +1295,6 @@
                 ctx.lineTo(canvas.width, centerY + pitch);
                 ctx.stroke();
                 
-                // Pitch ladder
                 ctx.strokeStyle = COLORS.primaryCyan;
                 ctx.lineWidth = 1;
                 ctx.font = '11px Courier New';
@@ -1327,7 +1316,6 @@
                     }
                 }
                 
-                // Aircraft symbol
                 ctx.strokeStyle = COLORS.primaryGreen;
                 ctx.lineWidth = 3;
                 ctx.beginPath();
@@ -1348,9 +1336,7 @@
 
                 const ctx = this.headingCtx;
                 const canvas = ctx.canvas;
-                const w = canvas.width;
-                const h = canvas.height;
-                const centerX = w / 2;
+                const w = canvas.width, h = canvas.height, centerX = w / 2;
 
                 ctx.clearRect(0, 0, w, h);
                 ctx.fillStyle = COLORS.screenBg;
@@ -1365,7 +1351,6 @@
                 const pixelsPerDegree = 3;
                 const start = Math.floor((Ship.heading - 60) / 5) * 5;
                 const end = Math.ceil((Ship.heading + 60) / 5) * 5;
-                
                 const cardinals = { 0: 'N', 90: 'E', 180: 'S', 270: 'W' };
 
                 for (let deg = start; deg <= end; deg += 5) {
@@ -1382,14 +1367,12 @@
                         if (displayHeading % 10 === 0) {
                             ctx.fillText(displayHeading, x, h - 25);
                         }
-                        
                         if (cardinals[displayHeading]) {
                             ctx.fillText(cardinals[displayHeading], x, h - 40);
                         }
                     }
                 }
 
-                // Target heading bug
                 if (Ship.targetHeading !== null) {
                     const headingDiff = Utils.shortestAngle(Ship.heading, Ship.targetHeading);
                     const bugX = centerX + headingDiff * pixelsPerDegree;
@@ -1398,20 +1381,17 @@
                         ctx.strokeStyle = COLORS.primaryOrange;
                         ctx.fillStyle = COLORS.primaryOrange;
                         ctx.lineWidth = 2;
-
                         ctx.beginPath();
                         ctx.moveTo(bugX, h - 5);
                         ctx.lineTo(bugX - 5, h - 15);
                         ctx.lineTo(bugX + 5, h - 15);
                         ctx.closePath();
                         ctx.fill();
-
                         ctx.font = '10px Courier New';
                         ctx.fillText(Ship.targetHeading, bugX, h - 18);
                     }
                 }
                 
-                // Current heading box
                 ctx.fillStyle = COLORS.secondaryBg;
                 ctx.fillRect(centerX - 30, 5, 60, 30);
                 ctx.strokeStyle = COLORS.primaryGreen;
@@ -1422,57 +1402,21 @@
                 ctx.font = 'bold 18px Courier New';
                 ctx.fillText(Ship.heading, centerX, 26);
                 
-                // Arrow pointing down
                 ctx.beginPath();
                 ctx.moveTo(centerX, 35);
                 ctx.lineTo(centerX - 5, 42);
                 ctx.moveTo(centerX, 35);
                 ctx.lineTo(centerX + 5, 42);
                 ctx.stroke();
-
-                // Trend arrow
-                if (Math.abs(Ship.headingRate) > 0.5) {
-                    const arrowY = 15;
-                    ctx.strokeStyle = COLORS.primaryGreen;
-                    ctx.fillStyle = COLORS.primaryGreen;
-                    ctx.lineWidth = 2;
-
-                    if (Ship.headingRate > 0) {
-                        ctx.beginPath();
-                        ctx.moveTo(centerX + 40, arrowY);
-                        ctx.lineTo(centerX + 35, arrowY - 4);
-                        ctx.lineTo(centerX + 35, arrowY + 4);
-                        ctx.closePath();
-                        ctx.fill();
-                        
-                        ctx.font = '9px Courier New';
-                        ctx.textAlign = 'left';
-                        ctx.fillText(Ship.headingRate.toFixed(1), centerX + 42, arrowY + 3);
-                    } else {
-                        ctx.beginPath();
-                        ctx.moveTo(centerX - 40, arrowY);
-                        ctx.lineTo(centerX - 35, arrowY - 4);
-                        ctx.lineTo(centerX - 35, arrowY + 4);
-                        ctx.closePath();
-                        ctx.fill();
-                        
-                        ctx.font = '9px Courier New';
-                        ctx.textAlign = 'right';
-                        ctx.fillText(Math.abs(Ship.headingRate).toFixed(1), centerX - 42, arrowY + 3);
-                    }
-                }
             },
 
-            // Navigation Display methods continue...
             drawNavigationDisplay() {
                 const canvas = document.getElementById('canvas-nd');
                 if (!canvas) return;
                 
                 const ctx = canvas.getContext('2d');
-                const w = canvas.width;
-                const h = canvas.height;
-                const centerX = w / 2;
-                const centerY = h / 2;
+                const w = canvas.width, h = canvas.height;
+                const centerX = w / 2, centerY = h / 2;
                 const radius = Math.min(w, h) / 2 - 20;
                 
                 ctx.clearRect(0, 0, w, h);
@@ -1482,235 +1426,16 @@
                 ctx.save();
                 ctx.translate(centerX, centerY);
                 ctx.rotate(-(Ship.heading + 90) * Math.PI / 180);
-                
-                this.drawCompassRose(ctx, radius);
+                NDRenderer.drawCompassRose(ctx, radius);
                 ctx.restore();
 
-                this.drawRangeRings(ctx, centerX, centerY, radius);
-                this.drawOwnship(ctx, centerX, centerY);
-                this.drawNDHeadingBox(ctx, centerX, centerY);
-
-                this.drawWaypoints(ctx, centerX, centerY, radius);
-            },
-
-            drawWaypoints(ctx, centerX, centerY, radius) {
-                if (!WaypointSystem.waypoints || WaypointSystem.waypoints.length === 0) return;
-                
-                WaypointSystem.waypoints.forEach(waypoint => {
-                    const { bearing, distance } = WaypointSystem.calculateBearingDistance(
-                        Ship.lat, Ship.lon,
-                        waypoint.lat, waypoint.lon
-                    );
-                    
-                    // Skip if out of range
-                    if (distance > Ship.ndRange) return;
-                    
-                    const angle = (bearing - Ship.heading) * Math.PI / 180;
-                    const distPx = (distance / Ship.ndRange) * radius;
-                    const x = centerX + Math.sin(angle) * distPx;
-                    const y = centerY - Math.cos(angle) * distPx;
-                    
-                    // Get color based on category
-                    const color = WaypointSystem.categories[waypoint.category]?.color || '#ffffff';
-                    
-                    // Draw waypoint
-                    ctx.fillStyle = color;
-                    ctx.strokeStyle = color;
-                    ctx.lineWidth = 2;
-                    
-                    // Active waypoint gets special highlight
-                    if (waypoint.id === WaypointSystem.activeWaypointId) {
-                        ctx.beginPath();
-                        ctx.arc(x, y, 8, 0, Math.PI * 2);
-                        ctx.stroke();
-                    }
-                    
-                    // Draw dot
-                    ctx.beginPath();
-                    ctx.arc(x, y, 4, 0, Math.PI * 2);
-                    ctx.fill();
-                    
-                    // Draw label
-                    ctx.font = '10px Courier New';
-                    ctx.textAlign = 'center';
-                    ctx.fillText(waypoint.name, x, y - 10);
-                });
-            },
-
-            drawCompassRose(ctx, radius) {
-                ctx.strokeStyle = COLORS.textWhite;
-                ctx.lineWidth = 2;
-                ctx.beginPath();
-                ctx.arc(0, 0, radius, 0, Math.PI * 2);
-                ctx.stroke();
-
-                ctx.fillStyle = COLORS.textWhite;
-                ctx.font = '14px Courier New';
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-
-                for (let deg = 0; deg < 360; deg += 10) {
-                    const angle = deg * Math.PI / 180;
-                    const x1 = Math.cos(angle) * radius;
-                    const y1 = Math.sin(angle) * radius;
-                    const tickLength = (deg % 30 === 0) ? 15 : 8;
-                    const x2 = Math.cos(angle) * (radius - tickLength);
-                    const y2 = Math.sin(angle) * (radius - tickLength);
-
-                    ctx.beginPath();
-                    ctx.moveTo(x1, y1);
-                    ctx.lineTo(x2, y2);
-                    ctx.stroke();
-
-                    if (deg % 30 === 0) {
-                        const textX = Math.cos(angle) * (radius - 30);
-                        const textY = Math.sin(angle) * (radius - 30);
-                        const displayDeg = deg === 0 ? 360 : deg;
-
-                        ctx.save();
-                        ctx.translate(textX, textY);
-                        ctx.rotate(angle + Math.PI / 2);
-                        ctx.fillText(displayDeg.toString(), 0, 0);
-                        ctx.restore();
-                    }
-                }
-
-                this.drawCardinalDirections(ctx, radius);
-            },
-
-            drawCardinalDirections(ctx, radius) {
-                const cardinals = [
-                    { dir: 'N', angle: 0 },
-                    { dir: 'E', angle: 90 },
-                    { dir: 'S', angle: 180 },
-                    { dir: 'W', angle: 270 }
-                ];
-
-                ctx.fillStyle = COLORS.textWhite;
-                ctx.font = 'bold 20px Arial';
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-
-                cardinals.forEach(({ dir, angle }) => {
-                    const rad = angle * Math.PI / 180;
-                    const x = Math.cos(rad) * (radius - 50);
-                    const y = Math.sin(rad) * (radius - 50);
-
-                    ctx.save();
-                    ctx.translate(x, y);
-                    ctx.rotate(rad + Math.PI / 2);
-                    ctx.fillText(dir, 0, 0);
-                    ctx.restore();
-                });
-            },
-
-            drawRangeRings(ctx, centerX, centerY, radius) {
-                const numRings = 4;
-
-                ctx.strokeStyle = COLORS.textGray;
-                ctx.lineWidth = 1;
-                ctx.setLineDash([5, 5]);
-
-                for (let i = 1; i < numRings; i++) {
-                    const ringRadius = (i / numRings) * radius;
-                    ctx.beginPath();
-                    ctx.arc(centerX, centerY, ringRadius, 0, Math.PI * 2);
-                    ctx.stroke();
-                }
-
-                ctx.setLineDash([]);
-                ctx.fillStyle = COLORS.textGray;
-                ctx.font = '12px Courier New';
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-
-                const labelAngles = [-135 * Math.PI / 180, -45 * Math.PI / 180];
-                labelAngles.forEach(angle => {
-                    for (let i = 1; i < numRings; i++) {
-                        const ringRadius = (i / numRings) * radius;
-                        const distance = (i / numRings) * Ship.ndRange;
-                        const x = centerX + Math.cos(angle) * ringRadius;
-                        const y = centerY + Math.sin(angle) * ringRadius;
-                        ctx.fillText(distance.toFixed(1), x, y);
-                    }
-                });
-            },
-
-            drawNDHeadingBox(ctx, centerX, centerY) {
-                const boxWidth = 60;
-                const boxHeight = 30;
-                const boxX = centerX - boxWidth / 2;
-                const boxY = 25;
-
-                ctx.fillStyle = COLORS.secondaryBg;
-                ctx.fillRect(boxX, boxY, boxWidth, boxHeight);
-                ctx.strokeStyle = COLORS.textWhite;
-                ctx.lineWidth = 2;
-                ctx.strokeRect(boxX, boxY, boxWidth, boxHeight);
-
-                ctx.fillStyle = COLORS.textWhite;
-                ctx.font = 'bold 18px Courier New';
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                ctx.fillText(Ship.heading, centerX, boxY + boxHeight / 2);
-
-                ctx.beginPath();
-                ctx.moveTo(centerX, boxY + boxHeight);
-                ctx.lineTo(centerX - 5, boxY + boxHeight + 7);
-                ctx.moveTo(centerX, boxY + boxHeight);
-                ctx.lineTo(centerX + 5, boxY + boxHeight + 7);
-                ctx.stroke();
-
-                ctx.strokeStyle = COLORS.textGray;
-                ctx.lineWidth = 1;
-                ctx.beginPath();
-                ctx.moveTo(centerX, boxY + boxHeight + 7);
-                ctx.lineTo(centerX, centerY);
-                ctx.stroke();
-            },
-
-            drawOwnship(ctx, centerX, centerY) {
-                ctx.strokeStyle = COLORS.textWhite;
-                ctx.fillStyle = COLORS.screenBg;
-                ctx.lineWidth = 2;
-
-                ctx.beginPath();
-                ctx.moveTo(centerX, centerY);
-                ctx.lineTo(centerX + 7.5, centerY + 15);
-                ctx.lineTo(centerX - 7.5, centerY + 15);
-                ctx.closePath();
-                
-                ctx.fill();
-                ctx.stroke();
-            },
-
-            handleNDClick(event) {
-                const canvas = event.target;
-                const rect = canvas.getBoundingClientRect();
-                const x = event.clientX - rect.left;
-                const y = event.clientY - rect.top;
-                
-                const centerX = canvas.width / 2;
-                const centerY = canvas.height / 2;
-                
-                // Calculate relative position from center
-                const relX = x - centerX;
-                const relY = y - centerY;
-                
-                // Convert to bearing and distance
-                const angle = Math.atan2(relX, -relY) * 180 / Math.PI;
-                const bearing = Utils.normalizeHeading(Ship.heading + angle);
-                const radius = Math.min(canvas.width, canvas.height) / 2 - 20;
-                const distance = Math.sqrt(relX * relX + relY * relY) / radius * Ship.ndRange;
-                
-                console.log(`Waypoint: ${bearing.toFixed(0)}° @ ${distance.toFixed(1)}nm`);
-                MFD.scrollDisplay(`WPT: ${bearing.toFixed(0)}° ${distance.toFixed(1)}nm`);
-                
-                // Store waypoint in Ship object
-                Ship.addWaypointFromND(bearing, distance);
+                NDRenderer.drawRangeRings(ctx, centerX, centerY, radius, Ship.ndRange);
+                NDRenderer.drawWaypoints(ctx, centerX, centerY, radius, Ship.ndRange, Ship.heading, false);
+                NDRenderer.drawOwnship(ctx, centerX, centerY);
+                NDRenderer.drawHeadingBox(ctx, centerX, centerY, Ship.heading, 25);
             }
         };
-
+        
         // ========================================
         // NAVIGATION DISPLAY
         // ========================================
@@ -1724,10 +1449,7 @@
                 if (!this.canvas) return;
                 
                 this.ctx = this.canvas.getContext('2d');
-                
-                // Click handler for waypoints
-                this.canvas.onclick = (e) => this.handleClick(e);
-                
+                this.canvas.onclick = (e) => NDRenderer.handleNDClick(e, this.canvas);
                 this.draw();
             },
             
@@ -1735,275 +1457,29 @@
                 if (!this.ctx || !this.canvas) return;
                 
                 const ctx = this.ctx;
-                const w = this.canvas.width;
-                const h = this.canvas.height;
-                const centerX = w / 2;
-                const centerY = h / 2;
+                const w = this.canvas.width, h = this.canvas.height;
+                const centerX = w / 2, centerY = h / 2;
                 const radius = Math.min(w, h) / 2 - 30;
                 
-                // Clear
                 ctx.clearRect(0, 0, w, h);
                 ctx.fillStyle = COLORS.screenBg;
                 ctx.fillRect(0, 0, w, h);
                 
-                // Draw compass rose (rotated)
                 ctx.save();
                 ctx.translate(centerX, centerY);
                 ctx.rotate(-(Ship.heading + 90) * Math.PI / 180);
-                this.drawCompassRose(ctx, radius);
+                NDRenderer.drawCompassRose(ctx, radius);
                 ctx.restore();
                 
-                // Draw range rings
-                this.drawRangeRings(ctx, centerX, centerY, radius);
+                NDRenderer.drawRangeRings(ctx, centerX, centerY, radius, Ship.ndRange);
+                NDRenderer.drawWaypoints(ctx, centerX, centerY, radius, Ship.ndRange, Ship.heading, true);
+                NDRenderer.drawOwnship(ctx, centerX, centerY, 'large');
+                NDRenderer.drawHeadingBox(ctx, centerX, centerY, Ship.heading, 30);
                 
-                // Draw waypoints
-                this.drawWaypoints(ctx, centerX, centerY, radius);
-                
-                // Draw ownship
-                this.drawOwnship(ctx, centerX, centerY);
-                
-                // Draw heading box
-                this.drawHeadingBox(ctx, centerX, centerY);
-                
-                // Draw range indicator
                 this.drawRangeIndicator(ctx, w, h);
-                
-                // Draw position info
                 this.drawPositionInfo(ctx, w, h);
             },
-            
-            drawCompassRose(ctx, radius) {
-                ctx.strokeStyle = COLORS.textWhite;
-                ctx.lineWidth = 2;
-                ctx.beginPath();
-                ctx.arc(0, 0, radius, 0, Math.PI * 2);
-                ctx.stroke();
 
-                ctx.fillStyle = COLORS.textWhite;
-                ctx.font = '16px Courier New';
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-
-                for (let deg = 0; deg < 360; deg += 10) {
-                    const angle = deg * Math.PI / 180;
-                    const x1 = Math.cos(angle) * radius;
-                    const y1 = Math.sin(angle) * radius;
-                    const tickLength = (deg % 30 === 0) ? 20 : 10;
-                    const x2 = Math.cos(angle) * (radius - tickLength);
-                    const y2 = Math.sin(angle) * (radius - tickLength);
-
-                    ctx.beginPath();
-                    ctx.moveTo(x1, y1);
-                    ctx.lineTo(x2, y2);
-                    ctx.stroke();
-
-                    if (deg % 30 === 0) {
-                        const textX = Math.cos(angle) * (radius - 35);
-                        const textY = Math.sin(angle) * (radius - 35);
-                        const displayDeg = deg === 0 ? 360 : deg;
-
-                        ctx.save();
-                        ctx.translate(textX, textY);
-                        ctx.rotate(angle + Math.PI / 2);
-                        ctx.fillText(displayDeg.toString(), 0, 0);
-                        ctx.restore();
-                    }
-                }
-
-                // Cardinal directions
-                const cardinals = [
-                    { dir: 'N', angle: 0 },
-                    { dir: 'E', angle: 90 },
-                    { dir: 'S', angle: 180 },
-                    { dir: 'W', angle: 270 }
-                ];
-
-                ctx.font = 'bold 24px Arial';
-                cardinals.forEach(({ dir, angle }) => {
-                    const rad = angle * Math.PI / 180;
-                    const x = Math.cos(rad) * (radius - 60);
-                    const y = Math.sin(rad) * (radius - 60);
-
-                    ctx.save();
-                    ctx.translate(x, y);
-                    ctx.rotate(rad + Math.PI / 2);
-                    ctx.fillText(dir, 0, 0);
-                    ctx.restore();
-                });
-            },
-            
-            drawRangeRings(ctx, centerX, centerY, radius) {
-                const numRings = 4;
-                ctx.strokeStyle = COLORS.textGray;
-                ctx.lineWidth = 1;
-                ctx.setLineDash([5, 5]);
-
-                for (let i = 1; i < numRings; i++) {
-                    const ringRadius = (i / numRings) * radius;
-                    ctx.beginPath();
-                    ctx.arc(centerX, centerY, ringRadius, 0, Math.PI * 2);
-                    ctx.stroke();
-                }
-
-                ctx.setLineDash([]);
-                ctx.fillStyle = COLORS.textGray;
-                ctx.font = '13px Courier New';
-                ctx.textAlign = 'center';
-
-                const labelAngles = [-135 * Math.PI / 180, -45 * Math.PI / 180];
-                labelAngles.forEach(angle => {
-                    for (let i = 1; i < numRings; i++) {
-                        const ringRadius = (i / numRings) * radius;
-                        const distance = (i / numRings) * Ship.ndRange;
-                        const x = centerX + Math.cos(angle) * ringRadius;
-                        const y = centerY + Math.sin(angle) * ringRadius;
-                        ctx.fillText(distance.toFixed(1), x, y);
-                    }
-                });
-            },
-            
-            drawWaypoints(ctx, centerX, centerY, radius) {
-                if (!WaypointSystem.waypoints || WaypointSystem.waypoints.length === 0) return;
-                
-                WaypointSystem.waypoints.forEach(waypoint => {
-                    const { bearing, distance } = WaypointSystem.calculateBearingDistance(
-                        Ship.lat, Ship.lon,
-                        waypoint.lat, waypoint.lon
-                    );
-                    
-                    if (distance > Ship.ndRange) return;
-                    
-                    const angle = (bearing - Ship.heading) * Math.PI / 180;
-                    const distPx = (distance / Ship.ndRange) * radius;
-                    const x = centerX + Math.sin(angle) * distPx;
-                    const y = centerY - Math.cos(angle) * distPx;
-                    
-                    const color = WaypointSystem.categories[waypoint.category]?.color || COLORS.textWhite;
-                    const isActive = waypoint.id === WaypointSystem.activeWaypointId;
-                    
-                    ctx.fillStyle = color;
-                    ctx.strokeStyle = color;
-                    ctx.lineWidth = 2;
-                    
-                    // Active waypoint highlight
-                    if (isActive) {
-                        ctx.beginPath();
-                        ctx.arc(x, y, 10, 0, Math.PI * 2);
-                        ctx.stroke();
-                        
-                        // Draw line to active waypoint
-                        ctx.setLineDash([5, 5]);
-                        ctx.beginPath();
-                        ctx.moveTo(centerX, centerY);
-                        ctx.lineTo(x, y);
-                        ctx.stroke();
-                        ctx.setLineDash([]);
-                    }
-                    
-                    // Waypoint symbol (different shapes per type)
-                    this.drawWaypointSymbol(ctx, x, y, waypoint.type, color, isActive);
-                    
-                    // Label
-                    ctx.font = isActive ? 'bold 12px Courier New' : '11px Courier New';
-                    ctx.textAlign = 'center';
-                    ctx.fillText(waypoint.name, x, y - 12);
-                    
-                    // Distance/bearing for active
-                    if (isActive) {
-                        ctx.font = '10px Courier New';
-                        ctx.fillText(`${bearing}° ${distance}nm`, x, y + 18);
-                    }
-                });
-            },
-            
-            drawWaypointSymbol(ctx, x, y, type, color, isActive) {
-                const size = isActive ? 6 : 5;
-                
-                ctx.fillStyle = color;
-                ctx.strokeStyle = color;
-                ctx.lineWidth = 2;
-                
-                switch(type) {
-                    case 'WAYPOINT':
-                    case 'TURN':
-                    case 'GATE':
-                    case 'BOUNDARY':
-                        // Diamond
-                        ctx.beginPath();
-                        ctx.moveTo(x, y - size);
-                        ctx.lineTo(x + size, y);
-                        ctx.lineTo(x, y + size);
-                        ctx.lineTo(x - size, y);
-                        ctx.closePath();
-                        ctx.fill();
-                        break;
-                        
-                    case 'WRECK':
-                    case 'REEF':
-                    case 'HAZARD':
-                        // Triangle (warning)
-                        ctx.beginPath();
-                        ctx.moveTo(x, y - size);
-                        ctx.lineTo(x + size, y + size);
-                        ctx.lineTo(x - size, y + size);
-                        ctx.closePath();
-                        ctx.fill();
-                        break;
-                        
-                    case 'HARBOR':
-                    case 'MARKER':
-                        // Square
-                        ctx.fillRect(x - size, y - size, size * 2, size * 2);
-                        break;
-                        
-                    default:
-                        // Circle for research types
-                        ctx.beginPath();
-                        ctx.arc(x, y, size, 0, Math.PI * 2);
-                        ctx.fill();
-                        break;
-                }
-            },
-            
-            drawOwnship(ctx, centerX, centerY) {
-                ctx.strokeStyle = COLORS.textWhite;
-                ctx.fillStyle = COLORS.screenBg;
-                ctx.lineWidth = 3;
-
-                ctx.beginPath();
-                ctx.moveTo(centerX, centerY - 12);
-                ctx.lineTo(centerX + 10, centerY + 12);
-                ctx.lineTo(centerX - 10, centerY + 12);
-                ctx.closePath();
-                ctx.fill();
-                ctx.stroke();
-            },
-            
-            drawHeadingBox(ctx, centerX, centerY) {
-                const boxWidth = 70;
-                const boxHeight = 35;
-                const boxX = centerX - boxWidth / 2;
-                const boxY = 30;
-
-                ctx.fillStyle = COLORS.secondaryBg;
-                ctx.fillRect(boxX, boxY, boxWidth, boxHeight);
-                ctx.strokeStyle = COLORS.textWhite;
-                ctx.lineWidth = 2;
-                ctx.strokeRect(boxX, boxY, boxWidth, boxHeight);
-
-                ctx.fillStyle = COLORS.primaryGreen;
-                ctx.font = 'bold 20px Courier New';
-                ctx.textAlign = 'center';
-                ctx.fillText(Ship.heading, centerX, boxY + boxHeight / 2 + 7);
-
-                ctx.strokeStyle = COLORS.textGray;
-                ctx.lineWidth = 1;
-                ctx.beginPath();
-                ctx.moveTo(centerX, boxY + boxHeight);
-                ctx.lineTo(centerX, centerY - 12);
-                ctx.stroke();
-            },
-            
             drawRangeIndicator(ctx, w, h) {
                 ctx.fillStyle = COLORS.textWhite;
                 ctx.font = '14px Courier New';
@@ -2016,27 +1492,6 @@
                 ctx.font = '12px Courier New';
                 ctx.textAlign = 'left';
                 ctx.fillText(Ship.formatPosition(), 20, h - 20);
-            },
-            
-            handleClick(event) {
-                const rect = this.canvas.getBoundingClientRect();
-                const x = event.clientX - rect.left;
-                const y = event.clientY - rect.top;
-                
-                const centerX = this.canvas.width / 2;
-                const centerY = this.canvas.height / 2;
-                
-                const relX = x - centerX;
-                const relY = y - centerY;
-                
-                const angle = Math.atan2(relX, -relY) * 180 / Math.PI;
-                const bearing = Utils.normalizeHeading(Ship.heading + angle);
-                const radius = Math.min(this.canvas.width, this.canvas.height) / 2 - 30;
-                const distance = Math.sqrt(relX * relX + relY * relY) / radius * Ship.ndRange;
-                
-                Ship.addWaypointFromND(bearing, distance);
-                NavFMC.update();
-                this.draw();
             }
         };
 
@@ -2046,7 +1501,7 @@
 
         const NavFMC = {
             currentPage: 0,
-            itemsPerPage: 15,
+            itemsPerPage: 10,
             
             init() {
                 const prevBtn = document.getElementById('fmc-prev');
@@ -2069,20 +1524,16 @@
                         <div style="text-align: center; padding: 20px;">
                             <p style="color: ${COLORS.textGray};">NO WAYPOINTS</p>
                             <p style="color: ${COLORS.textGray}; font-size: 10px; margin-top: 10px;">
-                                Click ND to add<br>
-                                or use MFD WPT menu
+                                Click ND to add<br>or use MFD WPT menu
                             </p>
                         </div>
                     `;
                     return;
                 }
                 
-                // Header
                 let html = `<div style="border-bottom: 1px solid ${COLORS.primaryCyan}; padding-bottom: 5px; margin-bottom: 5px;">`;
-                html += `<span style="color: ${COLORS.primaryGreen};">WAYPOINTS (${waypoints.length})</span>`;
-                html += `</div>`;
+                html += `<span style="color: ${COLORS.primaryGreen};">WAYPOINTS (${waypoints.length})</span></div>`;
                 
-                // Paginate
                 const startIdx = this.currentPage * this.itemsPerPage;
                 const endIdx = Math.min(startIdx + this.itemsPerPage, waypoints.length);
                 const pageWaypoints = waypoints.slice(startIdx, endIdx);
@@ -2090,24 +1541,23 @@
                 pageWaypoints.forEach((wpt, idx) => {
                     const isActive = wpt.isActive;
                     const color = isActive ? COLORS.primaryGreen : COLORS.textWhite;
-                    const marker = isActive ? '►' : ' ';
+                    const marker = isActive ? '▶' : ' ';
+                    const num = startIdx + idx + 1;
                     
-                    html += `<div style="color: ${color}; margin: 3px 0; font-size: 11px;">`;
-                    html += `${marker}${String(startIdx + idx + 1).padStart(2, '0')} ${wpt.name.padEnd(12).substring(0, 12)}`;
-                    html += `</div>`;
+                    html += `<div style="color: ${color}; margin: 3px 0; font-size: 11px; cursor: pointer; padding: 2px;" 
+                                onmouseover="this.style.backgroundColor='${COLORS.buttonActive}'" 
+                                onmouseout="this.style.backgroundColor='transparent'"
+                                onclick="WaypointSystem.directTo(${wpt.id}); NavFMC.update(); NavDisplay.draw();">`;
+                    html += `${marker}${String(num).padStart(2, '0')} ${(wpt.name + ' '.repeat(12)).substring(0, 12)}</div>`;
                     
                     html += `<div style="color: ${COLORS.textGray}; margin-left: 15px; font-size: 10px;">`;
-                    html += `${wpt.bearing.toString().padStart(3, '0')}° ${wpt.distance}nm`;
-                    html += ` ${wpt.category.substring(0,3)}`;
-                    html += `</div>`;
+                    html += `${wpt.bearing.toString().padStart(3, '0')}° ${wpt.distance}nm ${wpt.category.substring(0,3)}</div>`;
                 });
                 
-                // Page indicator
                 const totalPages = Math.ceil(waypoints.length / this.itemsPerPage);
                 if (totalPages > 1) {
                     html += `<div style="border-top: 1px solid ${COLORS.textGray}; margin-top: 10px; padding-top: 5px; text-align: center; color: ${COLORS.textGray}; font-size: 10px;">`;
-                    html += `PAGE ${this.currentPage + 1}/${totalPages}`;
-                    html += `</div>`;
+                    html += `PAGE ${this.currentPage + 1}/${totalPages}</div>`;
                 }
                 
                 content.innerHTML = html;
@@ -2129,10 +1579,14 @@
             }
         };
 
+        // ========================================
+        // MFD CORE SYSTEM
+        // ========================================
+
         const MFD = {
+            currentPage: null,
             inputBuffer: '',
             displayLines: [],
-            mode: 'main',
 
             init() {
                 this.displayLines = [
@@ -2140,58 +1594,53 @@
                     document.getElementById('mfd-line2'),
                     document.getElementById('mfd-line3')
                 ];
+                
                 document.querySelectorAll('#mfd-panel button').forEach(btn => {
                     const identity = btn.dataset.key || btn.textContent.trim();
                     btn.onclick = () => this.handleKeyPress(identity);
                 });
-                this.updateSoftKeys();
-                this.updateDisplay();
+                
+                this.setPage(HelmMainPage);
             },
 
-            updateSoftKeys() {
-                // Reset visibility and text
-                for (let i = 1; i <= 9; i++) {
-                    const key = document.querySelector(`#mfd-panel button[data-key="F${i}"]`);
-                    if (key) {
-                        key.style.visibility = 'visible';
-                        key.textContent = `F${i}`;
-                    }
-                }
-                
-                // Apply mode-specific overrides (speed, depth, etc.)
-                if (this.mode === 'speed') {
-                    this.setSoftKeyLabel(2, '↑');
-                    this.setSoftKeyLabel(5, 'SPD');
-                    this.setSoftKeyLabel(8, '↓');
-                    this.hideSoftKeys([1, 3, 4, 6, 7, 9]);
-                    return; // ← Exit early, don't apply template
-                } else if (this.mode === 'heading') {
-                    this.setSoftKeyLabel(4, '←');
-                    this.setSoftKeyLabel(5, 'HDG');
-                    this.setSoftKeyLabel(6, '→');
-                    this.hideSoftKeys([1, 2, 3, 7, 8, 9]);
-                    return;
-                } else if (this.mode === 'depth') {
-                    this.setSoftKeyLabel(2, '↑');
-                    this.setSoftKeyLabel(5, 'DEP');
-                    this.setSoftKeyLabel(8, '↓');
-                    this.hideSoftKeys([1, 3, 4, 6, 7, 9]);
-                    return;
-                } else if (this.mode === 'range') {
-                    this.setSoftKeyLabel(2, '↑');
-                    this.setSoftKeyLabel(5, 'RNG');
-                    this.setSoftKeyLabel(8, '↓');
-                    this.hideSoftKeys([1, 3, 4, 6, 7, 9]);
-                    return;
-                }
+            setPage(page) {
+                if (this.currentPage?.exit) this.currentPage.exit();
+                this.currentPage = page;
+                this.inputBuffer = '';
+                if (page.enter) page.enter();
+            },
 
-                // Apply display mode template
-                const template = MFD_TEMPLATES[Ship.displayMode];
-                if (template) {
-                    Object.entries(template).forEach(([fkey, label]) => {
-                        if (fkey.startsWith('F')) this.setSoftKeyLabel(parseInt(fkey.slice(1)), label);
-                    });
-                    if (template.hidden) this.hideSoftKeys(template.hidden);
+            handleKeyPress(key) {
+                if (key.startsWith('F')) {
+                    if (this.currentPage?.handleSoftKey) {
+                        this.currentPage.handleSoftKey(key);
+                    }
+                } else if (/^[A-Z0-9]$/i.test(key)) {
+                    this.inputBuffer += key;
+                    if (this.currentPage?.updateDisplay) this.currentPage.updateDisplay();
+                } else if (key === 'ENT') {
+                    if (this.currentPage?.handleInput) {
+                        this.currentPage.handleInput(this.inputBuffer);
+                    }
+                } else if (key === 'CLR') {
+                    this.inputBuffer = '';
+                    if (this.currentPage?.updateDisplay) this.currentPage.updateDisplay();
+                } else if (key === 'SPC') {
+                    this.inputBuffer += ' ';
+                    if (this.currentPage?.updateDisplay) this.currentPage.updateDisplay();
+                } else if (key === 'BCK') {
+                    this.inputBuffer = this.inputBuffer.slice(0, -1);
+                    if (this.currentPage?.updateDisplay) this.currentPage.updateDisplay();
+                } else if (key === '.') {
+                    this.inputBuffer += '.';
+                    if (this.currentPage?.updateDisplay) this.currentPage.updateDisplay();
+                } else if (key === '+/-') {
+                    if (this.inputBuffer.startsWith('-')) {
+                        this.inputBuffer = this.inputBuffer.slice(1);
+                    } else if (this.inputBuffer.length > 0) {
+                        this.inputBuffer = '-' + this.inputBuffer;
+                    }
+                    if (this.currentPage?.updateDisplay) this.currentPage.updateDisplay();
                 }
             },
 
@@ -2207,233 +1656,668 @@
                 });
             },
 
-            handleKeyPress(label) {
-                // Handle soft keys first
-                if (label.startsWith('F')) {
-                    this.handleSoftKey(label);
-                    return;
-                }
-                // Handle input keys (letters, numbers)
-                if (/^[A-Z0-9]$/i.test(label)) {
-                    this.inputBuffer += label;
-                    this.updateDisplay();
-                    return;
-                }
-                // Handle special keys
-                if (label === 'ENT') this.handleEnter();
-                if (label === 'CLR') this.handleClear();
-                if (label === 'SPC') {
-                    this.inputBuffer += ' ';
-                    this.updateDisplay();
-                }
-                if (label === 'BCK') {
-                    this.inputBuffer = this.inputBuffer.slice(0, -1);
-                    this.updateDisplay();
-                }
-                if (label === '.') {
-                    this.inputBuffer += '.';
-                    this.updateDisplay();
-                }
-                if (label === '+/-') {  // toggle positive/negative
-                    if (this.inputBuffer.startsWith('-')) {
-                        this.inputBuffer = this.inputBuffer.slice(1);
-                    } else if (this.inputBuffer.length > 0) {
-                        this.inputBuffer = '-' + this.inputBuffer;
-                    }
-                    this.updateDisplay();
-                }
-            },
-
-            handleSoftKey(label) {
-                // Main menu F-key actions
-                if (this.mode === 'main') {
-                    const mainActions = {
-                        'F4': () => { this.mode = 'speed'; },
-                        'F5': () => { this.mode = 'heading'; },
-                        'F6': () => { this.mode = 'depth'; },
-                        'F7': () => { this.mode = 'range'; }
-                    };
-                    
-                    if (mainActions[label]) {
-                        mainActions[label]();
-                        this.updateSoftKeys();
-                        this.updateDisplay();
-                        return;
+            showAllSoftKeys() {
+                for (let i = 1; i <= 9; i++) {
+                    const key = document.querySelector(`#mfd-panel button[data-key="F${i}"]`);
+                    if (key) {
+                        key.style.visibility = 'visible';
+                        key.textContent = `F${i}`;
                     }
                 }
-                
-                // Sub-mode actions (arrows and exit)
-                if (this.mode !== 'main') {
-                    switch(label) {
-                        case 'F2': // Up arrow or increment
-                            this.handleIncrement();
-                            break;
-                        case 'F4': // Left arrow
-                            this.handleDecrement();
-                            break;
-                        case 'F5': // Exit to main
-                            this.mode = 'main';
-                            this.inputBuffer = '';
-                            break;
-                        case 'F6': // Right arrow
-                            this.handleIncrement();
-                            break;
-                        case 'F8': // Down arrow or decrement
-                            this.handleDecrement();
-                            break;
-                    }
-                    
-                    this.updateSoftKeys();
-                    this.updateDisplay();
-                    Display.updateInstruments();
-                }
             },
 
-            handleIncrement() {
-                switch(this.mode) {
-                    case 'speed': Ship.adjustSpeed(+5); break;
-                    case 'heading': Ship.adjustHeading(+10); break;
-                    case 'depth': Ship.adjustDepth(-100); break; // Up = shallower
-                    case 'range': Ship.increaseNDRange(); break;
-                }
-            },
-
-            handleDecrement() {
-                switch(this.mode) {
-                    case 'speed': Ship.adjustSpeed(-5); break;
-                    case 'heading': Ship.adjustHeading(-10); break;
-                    case 'depth': Ship.adjustDepth(+100); break; // Down = deeper
-                    case 'range': Ship.decreaseNDRange(); break;
-                }
-            },
-
-            handleEnter() {
-                if (!this.inputBuffer) return;
-                
-                const value = parseFloat(this.inputBuffer);
-                
-                // Process based on current mode
-                switch(this.mode) {
-                    case 'speed':
-                        if (value >= CONFIG.SPEED.MIN && value <= CONFIG.SPEED.MAX) {
-                            Ship.targetSpeed = value;
-                            this.scrollDisplay(`SPD SET: ${value} kts`);
-                            this.mode = 'main'; // Exit to main menu
-                        } else {
-                            this.scrollDisplay(`ERR: ${CONFIG.SPEED.MIN}-${CONFIG.SPEED.MAX}`);
-                        }
-                        break;
-                        
-                    case 'heading':
-                        if (value >= 0 && value <= 360) {
-                            Ship.targetHeading = Utils.normalizeHeading(value);
-                            this.scrollDisplay(`HDG SET: ${value}°`);
-                            this.mode = 'main';
-                        } else {
-                            this.scrollDisplay(`ERR: 0-360`);
-                        }
-                        break;
-                        
-                    case 'depth':
-                        if (value >= CONFIG.DEPTH.MIN && value <= CONFIG.DEPTH.MAX) {
-                            Ship.targetDepth = value;
-                            this.scrollDisplay(`DEP SET: ${value}m`);
-                            this.mode = 'main';
-                        } else {
-                            this.scrollDisplay(`ERR: ${CONFIG.DEPTH.MIN}-${CONFIG.DEPTH.MAX}`);
-                        }
-                        break;
-                }
-                
-                this.inputBuffer = '';
-                this.updateSoftKeys();
-                this.updateDisplay();
-                Display.updateInstruments();
-            },
-
-            handleClear() {
-                this.inputBuffer = '';
-                this.scrollDisplay('CLEARED');
-                this.updateDisplay();
-            },
-
-            scrollDisplay(line) {
+            scrollDisplay(text) {
                 this.displayLines[2].textContent = this.displayLines[1].textContent;
                 this.displayLines[1].textContent = this.displayLines[0].textContent;
-                this.displayLines[0].textContent = line;
+                this.displayLines[0].textContent = text;
             },
 
-            updateKeypadVisibility() {
+            showKeypads() {
                 const numPad = document.querySelector('.mfd-number-grid');
                 const letterPad = document.querySelector('.mfd-letter-grid');
-                
-                // Show BOTH keypads when in any input mode
-                if (['speed', 'heading', 'depth', 'range'].includes(this.mode)) {
-                    if (numPad) numPad.classList.add('active');
-                    if (letterPad) letterPad.classList.add('active');  // ← Changed from remove
-                } 
-                else if (['comms', 'waypoint'].includes(this.mode)) {
-                    if (numPad) numPad.classList.add('active');  // ← Keep numbers too
-                    if (letterPad) letterPad.classList.add('active');
-                }
-                else {
-                    if (numPad) numPad.classList.remove('active');
-                    if (letterPad) letterPad.classList.remove('active');
+                if (numPad) numPad.classList.add('active');
+                if (letterPad) letterPad.classList.add('active');
+            },
+
+            hideKeypads() {
+                const numPad = document.querySelector('.mfd-number-grid');
+                const letterPad = document.querySelector('.mfd-letter-grid');
+                if (numPad) numPad.classList.remove('active');
+                if (letterPad) letterPad.classList.remove('active');
+            }
+        };
+
+        // ========================================
+        // MFD PAGES
+        // ========================================
+
+        // HELM MAIN PAGE
+        const HelmMainPage = {
+            enter() {
+                MFD.hideKeypads();
+                this.updateDisplay();
+            },
+
+            handleSoftKey(key) {
+                switch(key) {
+                    case 'F4': MFD.setPage(SpeedPage); break;
+                    case 'F5': MFD.setPage(HeadingPage); break;
+                    case 'F6': MFD.setPage(DepthPage); break;
+                    case 'F7': MFD.setPage(RangePage); break;
                 }
             },
 
             updateDisplay() {
-                this.displayLines[0].textContent = '';
-                this.displayLines[1].textContent = '';
-                this.displayLines[2].textContent = '';
-                
-                if (this.mode === 'main') {
-                    // Context info based on ship display mode
-                    this.displayLines[0].textContent = `${Ship.getTime('utc')}`;
-                    this.displayLines[1].textContent = `34°N 118°W`;
-                    this.displayLines[2].textContent = `${Ship.displayMode.toUpperCase()}`;
-                } else {
-                    // Sub-mode data entry screen
-                    const modeLabels = {
-                        speed: 'SPEED',
-                        heading: 'HEADING',
-                        depth: 'DEPTH',
-                        range: 'RANGE'
-                    };
-                    
-                    const currentValues = {
-                        speed: `${Ship.speed} → ${Ship.targetSpeed}`,
-                        heading: `${Ship.heading}° → ${Ship.targetHeading}°`,
-                        depth: `${Ship.depth}m → ${Ship.targetDepth}m`,
-                        range: `${Ship.ndRange}nm`
-                    };
-                    
-                    this.displayLines[0].textContent = modeLabels[this.mode] || this.mode.toUpperCase();
-                    this.displayLines[1].textContent = currentValues[this.mode] || '';
-                    this.displayLines[2].textContent = this.inputBuffer ? `> ${this.inputBuffer}` : '< ENT VALUE';
+                MFD.displayLines[0].textContent = Ship.getTime('utc');
+                MFD.displayLines[1].textContent = Ship.formatPosition();
+                MFD.displayLines[2].textContent = 'HELM';
+                this.updateSoftKeys();
+            },
+
+            updateSoftKeys() {
+                MFD.showAllSoftKeys();
+                MFD.setSoftKeyLabel(4, 'SPD');
+                MFD.setSoftKeyLabel(5, 'HDG');
+                MFD.setSoftKeyLabel(6, 'DEP');
+                MFD.setSoftKeyLabel(7, 'RNG');
+                MFD.hideSoftKeys([1, 2, 3, 8, 9]);
+            },
+
+            exit() {}
+        };
+
+        // SPEED PAGE
+        const SpeedPage = {
+            enter() {
+                MFD.showKeypads();
+                this.updateDisplay();
+            },
+
+            handleSoftKey(key) {
+                switch(key) {
+                    case 'F2': Ship.adjustSpeed(5); this.updateDisplay(); Display.updateInstruments(); break;
+                    case 'F5': MFD.setPage(HelmMainPage); break;
+                    case 'F8': Ship.adjustSpeed(-5); this.updateDisplay(); Display.updateInstruments(); break;
                 }
-                
-                // Update keypad visibility
-                this.updateKeypadVisibility();
+            },
+
+            handleInput(input) {
+                const value = parseFloat(input);
+                if (!isNaN(value) && value >= CONFIG.SPEED.MIN && value <= CONFIG.SPEED.MAX) {
+                    Ship.targetSpeed = value;
+                    MFD.scrollDisplay(`SPD SET: ${value} kts`);
+                    Display.updateInstruments();
+                } else {
+                    MFD.scrollDisplay(`ERR: ${CONFIG.SPEED.MIN}-${CONFIG.SPEED.MAX}`);
+                }
+                MFD.inputBuffer = '';
+                this.updateDisplay();
+            },
+
+            updateDisplay() {
+                MFD.displayLines[0].textContent = 'SPEED';
+                MFD.displayLines[1].textContent = `${Ship.speed} → ${Ship.targetSpeed} kts`;
+                MFD.displayLines[2].textContent = MFD.inputBuffer ? `> ${MFD.inputBuffer}` : '< ENT VALUE';
+                this.updateSoftKeys();
+            },
+
+            updateSoftKeys() {
+                MFD.showAllSoftKeys();
+                MFD.setSoftKeyLabel(2, '↑');
+                MFD.setSoftKeyLabel(5, 'EXIT');
+                MFD.setSoftKeyLabel(8, '↓');
+                MFD.hideSoftKeys([1, 3, 4, 6, 7, 9]);
+            },
+
+            exit() {
+                MFD.hideKeypads();
             }
         };
 
-        const MFD_TEMPLATES = {
-            helm: { F4: 'SPD', F5: 'HDG', F6: 'DEP', F7: 'RNG', hidden: [1, 2, 3, 8, 9] },
-            nav: { F4: 'MAP', F5: 'WPT', F6: 'RTE', hidden: [1, 2, 3, 7, 8, 9] },
-            comms: { F4: 'TX', F5: 'RX', F6: 'LOG', hidden: [1, 2, 3, 7, 8, 9] },
-            sensors: { F4: 'SONAR', F5: 'CAM', F6: 'RADAR', hidden: [1, 2, 3, 7, 8, 9] },
-            engineering: { F4: 'PWR', F5: 'LIFE', F6: 'SYS', hidden: [1, 2, 3, 7, 8, 9] },
-            external: { hidden: [1, 2, 3, 4, 5, 6, 7, 8, 9] }
+        // HEADING PAGE
+        const HeadingPage = {
+            enter() {
+                MFD.showKeypads();
+                this.updateDisplay();
+            },
+
+            handleSoftKey(key) {
+                switch(key) {
+                    case 'F4': Ship.adjustHeading(-10); this.updateDisplay(); Display.updateInstruments(); break;
+                    case 'F5': MFD.setPage(HelmMainPage); break;
+                    case 'F6': Ship.adjustHeading(10); this.updateDisplay(); Display.updateInstruments(); break;
+                }
+            },
+
+            handleInput(input) {
+                const value = parseFloat(input);
+                if (!isNaN(value) && value >= 0 && value <= 360) {
+                    Ship.targetHeading = Utils.normalizeHeading(value);
+                    MFD.scrollDisplay(`HDG SET: ${value}°`);
+                    Display.updateInstruments();
+                } else {
+                    MFD.scrollDisplay('ERR: 0-360');
+                }
+                MFD.inputBuffer = '';
+                this.updateDisplay();
+            },
+
+            updateDisplay() {
+                MFD.displayLines[0].textContent = 'HEADING';
+                MFD.displayLines[1].textContent = `${Ship.heading}° → ${Ship.targetHeading}°`;
+                MFD.displayLines[2].textContent = MFD.inputBuffer ? `> ${MFD.inputBuffer}` : '< ENT VALUE';
+                this.updateSoftKeys();
+            },
+
+            updateSoftKeys() {
+                MFD.showAllSoftKeys();
+                MFD.setSoftKeyLabel(4, '←');
+                MFD.setSoftKeyLabel(5, 'EXIT');
+                MFD.setSoftKeyLabel(6, '→');
+                MFD.hideSoftKeys([1, 2, 3, 7, 8, 9]);
+            },
+
+            exit() {
+                MFD.hideKeypads();
+            }
+        };
+
+        // DEPTH PAGE
+        const DepthPage = {
+            enter() {
+                MFD.showKeypads();
+                this.updateDisplay();
+            },
+
+            handleSoftKey(key) {
+                switch(key) {
+                    case 'F2': Ship.adjustDepth(-100); this.updateDisplay(); Display.updateInstruments(); break;
+                    case 'F5': MFD.setPage(HelmMainPage); break;
+                    case 'F8': Ship.adjustDepth(100); this.updateDisplay(); Display.updateInstruments(); break;
+                }
+            },
+
+            handleInput(input) {
+                const value = parseFloat(input);
+                if (!isNaN(value) && value >= CONFIG.DEPTH.MIN && value <= CONFIG.DEPTH.MAX) {
+                    Ship.targetDepth = value;
+                    MFD.scrollDisplay(`DEP SET: ${value}m`);
+                    Display.updateInstruments();
+                } else {
+                    MFD.scrollDisplay(`ERR: ${CONFIG.DEPTH.MIN}-${CONFIG.DEPTH.MAX}`);
+                }
+                MFD.inputBuffer = '';
+                this.updateDisplay();
+            },
+
+            updateDisplay() {
+                MFD.displayLines[0].textContent = 'DEPTH';
+                MFD.displayLines[1].textContent = `${Ship.depth}m → ${Ship.targetDepth}m`;
+                MFD.displayLines[2].textContent = MFD.inputBuffer ? `> ${MFD.inputBuffer}` : '< ENT VALUE';
+                this.updateSoftKeys();
+            },
+
+            updateSoftKeys() {
+                MFD.showAllSoftKeys();
+                MFD.setSoftKeyLabel(2, '↑');
+                MFD.setSoftKeyLabel(5, 'EXIT');
+                MFD.setSoftKeyLabel(8, '↓');
+                MFD.hideSoftKeys([1, 3, 4, 6, 7, 9]);
+            },
+
+            exit() {
+                MFD.hideKeypads();
+            }
+        };
+
+        // RANGE PAGE
+        const RangePage = {
+            enter() {
+                MFD.hideKeypads();
+                this.updateDisplay();
+            },
+
+            handleSoftKey(key) {
+                switch(key) {
+                    case 'F2': 
+                        Ship.increaseNDRange(); 
+                        this.updateDisplay(); 
+                        if (Ship.displayMode === 'helm') Instruments.drawNavigationDisplay();
+                        if (Ship.displayMode === 'nav') NavDisplay.draw();
+                        break;
+                    case 'F5': MFD.setPage(HelmMainPage); break;
+                    case 'F8': 
+                        Ship.decreaseNDRange(); 
+                        this.updateDisplay(); 
+                        if (Ship.displayMode === 'helm') Instruments.drawNavigationDisplay();
+                        if (Ship.displayMode === 'nav') NavDisplay.draw();
+                        break;
+                }
+            },
+
+            updateDisplay() {
+                MFD.displayLines[0].textContent = 'ND RANGE';
+                MFD.displayLines[1].textContent = `${Ship.ndRange}nm`;
+                MFD.displayLines[2].textContent = 'USE ↑/↓';
+                this.updateSoftKeys();
+            },
+
+            updateSoftKeys() {
+                MFD.showAllSoftKeys();
+                MFD.setSoftKeyLabel(2, '↑');
+                MFD.setSoftKeyLabel(5, 'EXIT');
+                MFD.setSoftKeyLabel(8, '↓');
+                MFD.hideSoftKeys([1, 3, 4, 6, 7, 9]);
+            },
+
+            exit() {}
+        };
+
+        // NAV MAIN PAGE
+        const NavMainPage = {
+            enter() {
+                MFD.hideKeypads();
+                this.updateDisplay();
+            },
+
+            handleSoftKey(key) {
+                switch(key) {
+                    case 'F5': MFD.setPage(WaypointMenuPage); break;
+                }
+            },
+
+            updateDisplay() {
+                MFD.displayLines[0].textContent = Ship.getTime('utc');
+                MFD.displayLines[1].textContent = Ship.formatPosition();
+                MFD.displayLines[2].textContent = 'NAV';
+                this.updateSoftKeys();
+            },
+
+            updateSoftKeys() {
+                MFD.showAllSoftKeys();
+                MFD.setSoftKeyLabel(5, 'WPT');
+                MFD.hideSoftKeys([1, 2, 3, 4, 6, 7, 8, 9]);
+            },
+
+            exit() {}
         };
 
         // ========================================
+        // WAYPOINT MFD PAGES
+        // ========================================
+
+        // WAYPOINT MENU PAGE
+        const WaypointMenuPage = {
+            enter() {
+                MFD.hideKeypads();
+                this.updateDisplay();
+            },
+
+            handleSoftKey(key) {
+                switch(key) {
+                    case 'F4': MFD.setPage(AddWaypointPage); break;
+                    case 'F5': MFD.setPage(NavMainPage); break;
+                    case 'F7': MFD.setPage(DirectToPage); break;
+                    case 'F8': MFD.setPage(DeleteWaypointPage); break;
+                }
+            },
+
+            updateDisplay() {
+                MFD.displayLines[0].textContent = 'WAYPOINT MENU';
+                MFD.displayLines[1].textContent = `${WaypointSystem.waypoints.length} WAYPOINTS`;
+                MFD.displayLines[2].textContent = 'SELECT FUNCTION';
+                this.updateSoftKeys();
+            },
+
+            updateSoftKeys() {
+                MFD.showAllSoftKeys();
+                MFD.setSoftKeyLabel(4, 'ADD');
+                MFD.setSoftKeyLabel(5, 'EXIT');
+                MFD.setSoftKeyLabel(7, 'D→');
+                MFD.setSoftKeyLabel(8, 'DEL');
+                MFD.hideSoftKeys([1, 2, 3, 6, 9]);
+            },
+
+            exit() {}
+        };
+
+        // ADD WAYPOINT PAGE
+        const AddWaypointPage = {
+            steps: ['name', 'lat', 'lon', 'depth', 'category', 'type', 'confirm'],
+            stepIndex: 0,
+            tempWaypoint: {},
+            categoryIndex: 0,
+            categories: ['NAVIGATION', 'CONTROL', 'RESEARCH'],
+
+            enter() {
+                this.stepIndex = 0;
+                this.categoryIndex = 0;
+                this.tempWaypoint = {
+                    name: '',
+                    lat: Ship.lat,
+                    lon: Ship.lon,
+                    depth: Ship.depth,
+                    category: 'NAVIGATION',
+                    type: 'WAYPOINT'
+                };
+                MFD.showKeypads();
+                this.updateDisplay();
+            },
+
+            handleSoftKey(key) {
+                const step = this.steps[this.stepIndex];
+                
+                if (key === 'F5') {
+                    if (this.stepIndex === 0) {
+                        MFD.setPage(WaypointMenuPage);
+                    } else {
+                        this.stepIndex--;
+                        MFD.inputBuffer = '';
+                        this.updateDisplay();
+                    }
+                    return;
+                }
+
+                if (step === 'category') {
+                    if (key === 'F2') {
+                        this.categoryIndex = (this.categoryIndex + 1) % this.categories.length;
+                        this.tempWaypoint.category = this.categories[this.categoryIndex];
+                        this.updateDisplay();
+                    } else if (key === 'F8') {
+                        this.categoryIndex = (this.categoryIndex - 1 + this.categories.length) % this.categories.length;
+                        this.tempWaypoint.category = this.categories[this.categoryIndex];
+                        this.updateDisplay();
+                    }
+                } else if (step === 'type') {
+                    if (key === 'F2' || key === 'F8') {
+                        const types = WaypointSystem.categories[this.tempWaypoint.category].types;
+                        const currentIndex = types.indexOf(this.tempWaypoint.type);
+                        const direction = key === 'F2' ? 1 : -1;
+                        let newIndex = currentIndex + direction;
+                        if (newIndex < 0) newIndex = types.length - 1;
+                        if (newIndex >= types.length) newIndex = 0;
+                        this.tempWaypoint.type = types[newIndex];
+                        this.updateDisplay();
+                    }
+                }
+            },
+
+            handleInput(input) {
+                const step = this.steps[this.stepIndex];
+                
+                switch(step) {
+                    case 'name':
+                        this.tempWaypoint.name = input.toUpperCase() || `WPT${WaypointSystem.nextId}`;
+                        this.nextStep();
+                        break;
+                        
+                    case 'lat':
+                        const lat = parseFloat(input);
+                        const latValid = WaypointSystem.validateLatLon(lat, 0);
+                        if (latValid.valid) {
+                            this.tempWaypoint.lat = lat;
+                            this.nextStep();
+                        } else {
+                            MFD.scrollDisplay(latValid.error);
+                            MFD.inputBuffer = '';
+                        }
+                        break;
+                        
+                    case 'lon':
+                        const lon = parseFloat(input);
+                        const lonValid = WaypointSystem.validateLatLon(0, lon);
+                        if (lonValid.valid) {
+                            this.tempWaypoint.lon = lon;
+                            this.nextStep();
+                        } else {
+                            MFD.scrollDisplay(lonValid.error);
+                            MFD.inputBuffer = '';
+                        }
+                        break;
+                        
+                    case 'depth':
+                        const depth = parseFloat(input);
+                        if (!isNaN(depth) && depth >= 0 && depth <= CONFIG.DEPTH.MAX) {
+                            this.tempWaypoint.depth = depth;
+                            this.nextStep();
+                        } else {
+                            MFD.scrollDisplay(`ERR: 0-${CONFIG.DEPTH.MAX}`);
+                            MFD.inputBuffer = '';
+                        }
+                        break;
+                        
+                    case 'category':
+                        this.nextStep();
+                        break;
+                        
+                    case 'type':
+                        this.nextStep();
+                        break;
+                        
+                    case 'confirm':
+                        if (input.toUpperCase() === 'Y') {
+                            WaypointSystem.createWaypoint(
+                                this.tempWaypoint.name,
+                                this.tempWaypoint.lat,
+                                this.tempWaypoint.lon,
+                                this.tempWaypoint.depth,
+                                this.tempWaypoint.category,
+                                this.tempWaypoint.type
+                            );
+                            MFD.scrollDisplay(`${this.tempWaypoint.name} CREATED`);
+                            
+                            if (Ship.displayMode === 'nav') {
+                                NavFMC.update();
+                                NavDisplay.draw();
+                            }
+                        }
+                        MFD.setPage(WaypointMenuPage);
+                        break;
+                }
+            },
+
+            nextStep() {
+                if (this.stepIndex < this.steps.length - 1) {
+                    this.stepIndex++;
+                    MFD.inputBuffer = '';
+                    
+                    // Auto-advance through category and type if using defaults
+                    const step = this.steps[this.stepIndex];
+                    if (step === 'category') {
+                        this.categoryIndex = this.categories.indexOf(this.tempWaypoint.category);
+                    }
+                    
+                    this.updateDisplay();
+                }
+            },
+
+            updateDisplay() {
+                const step = this.steps[this.stepIndex];
+                const prompts = {
+                    name: 'ENTER NAME',
+                    lat: 'ENTER LAT',
+                    lon: 'ENTER LON',
+                    depth: 'ENTER DEPTH (m)',
+                    category: 'SELECT CATEGORY',
+                    type: 'SELECT TYPE',
+                    confirm: 'CONFIRM? (Y/N)'
+                };
+                
+                const values = {
+                    name: this.tempWaypoint.name || '<NONE>',
+                    lat: this.tempWaypoint.lat.toFixed(4),
+                    lon: this.tempWaypoint.lon.toFixed(4),
+                    depth: `${this.tempWaypoint.depth}m`,
+                    category: this.tempWaypoint.category,
+                    type: this.tempWaypoint.type,
+                    confirm: `${this.tempWaypoint.name} OK?`
+                };
+                
+                MFD.displayLines[0].textContent = prompts[step];
+                MFD.displayLines[1].textContent = values[step];
+                MFD.displayLines[2].textContent = MFD.inputBuffer ? `> ${MFD.inputBuffer}` : '';
+                this.updateSoftKeys();
+            },
+
+            updateSoftKeys() {
+                const step = this.steps[this.stepIndex];
+                MFD.showAllSoftKeys();
+                
+                if (step === 'category' || step === 'type') {
+                    MFD.setSoftKeyLabel(2, '↑');
+                    MFD.setSoftKeyLabel(5, 'BACK');
+                    MFD.setSoftKeyLabel(8, '↓');
+                    MFD.hideSoftKeys([1, 3, 4, 6, 7, 9]);
+                } else {
+                    MFD.setSoftKeyLabel(5, 'BACK');
+                    MFD.hideSoftKeys([1, 2, 3, 4, 6, 7, 8, 9]);
+                }
+            },
+
+            exit() {
+                MFD.hideKeypads();
+            }
+        };
+
+        // DELETE WAYPOINT PAGE
+        const DeleteWaypointPage = {
+            enter() {
+                if (WaypointSystem.waypoints.length === 0) {
+                    MFD.scrollDisplay('NO WAYPOINTS');
+                    MFD.setPage(WaypointMenuPage);
+                    return;
+                }
+                MFD.hideKeypads();
+                this.updateDisplay();
+            },
+
+            handleSoftKey(key) {
+                if (key === 'F5') {
+                    MFD.setPage(WaypointMenuPage);
+                    return;
+                }
+                
+                const fNum = parseInt(key.substring(1));
+                if (fNum >= 1 && fNum <= 9 && fNum !== 5) {
+                    const wptIndex = fNum - 1;
+                    if (wptIndex < WaypointSystem.waypoints.length) {
+                        const wpt = WaypointSystem.waypoints[wptIndex];
+                        WaypointSystem.deleteWaypoint(wpt.id);
+                        MFD.scrollDisplay(`${wpt.name} DELETED`);
+                        
+                        if (Ship.displayMode === 'nav') {
+                            NavFMC.update();
+                            NavDisplay.draw();
+                        }
+                        
+                        if (WaypointSystem.waypoints.length === 0) {
+                            MFD.setPage(WaypointMenuPage);
+                        } else {
+                            this.updateDisplay();
+                        }
+                    }
+                }
+            },
+
+            updateDisplay() {
+                MFD.displayLines[0].textContent = 'DELETE WAYPOINT';
+                MFD.displayLines[1].textContent = 'SELECT NUMBER';
+                MFD.displayLines[2].textContent = `${WaypointSystem.waypoints.length} WPTS`;
+                this.updateSoftKeys();
+            },
+
+            updateSoftKeys() {
+                MFD.showAllSoftKeys();
+                MFD.setSoftKeyLabel(5, 'EXIT');
+                
+                const keysToHide = [];
+                for (let i = 1; i <= 9; i++) {
+                    if (i === 5) continue;
+                    const wptIndex = i - 1;
+                    if (wptIndex < WaypointSystem.waypoints.length) {
+                        const wpt = WaypointSystem.waypoints[wptIndex];
+                        MFD.setSoftKeyLabel(i, wpt.name.substring(0, 3));
+                    } else {
+                        keysToHide.push(i);
+                    }
+                }
+                MFD.hideSoftKeys(keysToHide);
+            },
+
+            exit() {}
+        };
+
+        // DIRECT TO PAGE
+        const DirectToPage = {
+            enter() {
+                if (WaypointSystem.waypoints.length === 0) {
+                    MFD.scrollDisplay('NO WAYPOINTS');
+                    MFD.setPage(WaypointMenuPage);
+                    return;
+                }
+                MFD.hideKeypads();
+                this.updateDisplay();
+            },
+
+            handleSoftKey(key) {
+                if (key === 'F5') {
+                    MFD.setPage(WaypointMenuPage);
+                    return;
+                }
+                
+                const fNum = parseInt(key.substring(1));
+                if (fNum >= 1 && fNum <= 9 && fNum !== 5) {
+                    const wptIndex = fNum - 1;
+                    if (wptIndex < WaypointSystem.waypoints.length) {
+                        const wpt = WaypointSystem.waypoints[wptIndex];
+                        if (WaypointSystem.directTo(wpt.id)) {
+                            MFD.scrollDisplay(`DIRECT ${wpt.name}`);
+                            
+                            if (Ship.displayMode === 'nav') {
+                                NavFMC.update();
+                                NavDisplay.draw();
+                            }
+                            
+                            MFD.setPage(WaypointMenuPage);
+                        }
+                    }
+                }
+            },
+
+            updateDisplay() {
+                MFD.displayLines[0].textContent = 'DIRECT TO';
+                MFD.displayLines[1].textContent = 'SELECT WAYPOINT';
+                MFD.displayLines[2].textContent = `${WaypointSystem.waypoints.length} WPTS`;
+                this.updateSoftKeys();
+            },
+
+            updateSoftKeys() {
+                MFD.showAllSoftKeys();
+                MFD.setSoftKeyLabel(5, 'EXIT');
+                
+                const keysToHide = [];
+                for (let i = 1; i <= 9; i++) {
+                    if (i === 5) continue;
+                    const wptIndex = i - 1;
+                    if (wptIndex < WaypointSystem.waypoints.length) {
+                        const wpt = WaypointSystem.waypoints[wptIndex];
+                        MFD.setSoftKeyLabel(i, wpt.name.substring(0, 3));
+                    } else {
+                        keysToHide.push(i);
+                    }
+                }
+                MFD.hideSoftKeys(keysToHide);
+            },
+
+            exit() {}
+        };
+        
+        // ========================================
         // CONTROLLER - Event Handlers
         // ========================================
-        
+
         const Controls = {
             init() {
-                
                 // System buttons
                 document.getElementById('btn-lights').onclick = () => {
                     Ship.toggleLights();
@@ -2448,55 +2332,37 @@
                 // Display mode buttons
                 document.getElementById('btn-external').onclick = () => {
                     Ship.setDisplayMode('external');
-                    MFD.mode = 'main'; 
-                    MFD.inputBuffer = ''; 
-                    MFD.updateSoftKeys();
-                    MFD.updateDisplay();
+                    MFD.setPage(HelmMainPage);
                     Display.updateAll();
                 };
                 
                 document.getElementById('btn-helm').onclick = () => {
                     Ship.setDisplayMode('helm');
-                    MFD.mode = 'main'; 
-                    MFD.inputBuffer = ''; 
-                    MFD.updateSoftKeys();
-                    MFD.updateDisplay();
-                    Display.updateAll();
-                };
-                
-                document.getElementById('btn-comms').onclick = () => {
-                    Ship.setDisplayMode('comms');
-                    MFD.mode = 'main'; 
-                    MFD.inputBuffer = ''; 
-                    MFD.updateSoftKeys();
-                    MFD.updateDisplay();
-                    Display.updateAll();
-                };
-
-                document.getElementById('btn-sensors').onclick = () => {
-                    Ship.setDisplayMode('sensors');
-                    MFD.mode = 'main'; 
-                    MFD.inputBuffer = ''; 
-                    MFD.updateSoftKeys();
-                    MFD.updateDisplay();
+                    MFD.setPage(HelmMainPage);
                     Display.updateAll();
                 };
                 
                 document.getElementById('btn-nav').onclick = () => {
                     Ship.setDisplayMode('nav');
-                    MFD.mode = 'main'; 
-                    MFD.inputBuffer = ''; 
-                    MFD.updateSoftKeys();
-                    MFD.updateDisplay();
+                    MFD.setPage(NavMainPage);
+                    Display.updateAll();
+                };
+                
+                document.getElementById('btn-comms').onclick = () => {
+                    Ship.setDisplayMode('comms');
+                    MFD.setPage(HelmMainPage);
+                    Display.updateAll();
+                };
+
+                document.getElementById('btn-sensors').onclick = () => {
+                    Ship.setDisplayMode('sensors');
+                    MFD.setPage(HelmMainPage);
                     Display.updateAll();
                 };
 
                 document.getElementById('btn-engineering').onclick = () => {
                     Ship.setDisplayMode('engineering');
-                    MFD.mode = 'main'; 
-                    MFD.inputBuffer = ''; 
-                    MFD.updateSoftKeys();
-                    MFD.updateDisplay();
+                    MFD.setPage(HelmMainPage);
                     Display.updateAll();
                 };
                 
@@ -2504,11 +2370,11 @@
                 Display.updateAll();
             }
         };
-        
+
         // ========================================
         // MISSION CLOCK
         // ========================================
-        
+
         function updateClock() {
             document.getElementById('mission-clock').textContent = 
                 'Mission Time: ' + Ship.getTime('mission');
@@ -2516,19 +2382,19 @@
 
         setInterval(updateClock, 1000);
         updateClock();
-        
+
         // ========================================
         // INITIALIZE
         // ========================================
-        
+
         Controls.init();
         MFD.init();
-        
+
         // Update state and rates periodically
         let lastUpdateTime = Date.now();
         setInterval(() => {
             const now = Date.now();
-            const delta = (now - lastUpdateTime) / 1000; // Convert to seconds
+            const delta = (now - lastUpdateTime) / 1000;
             Ship.updateState(delta);
             Ship.updateRates(delta);
             Ship.updatePosition();
@@ -2546,8 +2412,11 @@
             }
 
             // Update MFD display to show live data
-            MFD.updateDisplay();
-        }, 500); // Update every 500ms
-    </script>
+            if (MFD.currentPage?.updateDisplay) {
+                MFD.currentPage.updateDisplay();
+            }
+        }, 500);
+
+        </script>
 </body>
 </html>
