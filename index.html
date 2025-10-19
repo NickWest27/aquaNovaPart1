@@ -113,12 +113,15 @@
         #main-screen {
             background-color: var(--screen-bg);
             border: 3px solid var(--primary-cyan);
-            min-height: 400px;
+            height: 600px;
+            max-height: 600px;
         }
 
         #main-screen-content {
             padding: 20px;
-            min-height: 360px;
+            height: calc(600px - 40px - 2em);
+            overflow: hidden;
+            position: relative;
         }
 
         /* Screen content base styles */
@@ -274,8 +277,8 @@
         }
 
         .mfd-display {
-            width: 120px;
-            min-width: 120px;
+            width: 180px;
+            min-width: 180px;
             height: 60px;
             background-color: var(--screen-bg);
             border: 2px solid var(--text-gray);
@@ -284,6 +287,9 @@
             flex-direction: column;
             justify-content: center;
             padding: 5px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
 
         .mfd-display p {
@@ -316,16 +322,6 @@
             border-color: var(--primary-green);
         }
 
-        /* Control panel layout */
-        #control-panel {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-            gap: 10px;
-        }
-
-        #control-panel button {
-            width: 100%;
-        }
 
         /* Responsive adjustments for small screens */
         @media (max-width: 768px) {
@@ -436,14 +432,6 @@
             </div>
         </div>
     </section>
-    <!-- Inserted Controls Panel -->
-    <section id="control-panel">
-        <h2>Controls</h2>
-        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-            <button id="btn-lights">Lights</button>
-            <button id="btn-sonar">Sonar</button>
-        </div>
-    </section>
     <!-- Display Mode Selector (move this AFTER control panel) -->
     <section id="display-selector">
         <h2>Display Mode</h2>
@@ -483,7 +471,7 @@
             HEADING: { STEP: 10, MAX_RATE: 3 },
             PHYSICS_HZ: 20,
             RENDER_HZ: 2,
-            ND_RANGES: [5, 10, 20, 40, 80, 160, 320]
+            ND_RANGES: [5, 10, 20, 40, 80, 160, 320, 640, 1280, 2560]
         };
 
         // ========================================
@@ -760,6 +748,7 @@
             ndRangeOptions: CONFIG.ND_RANGES,
 
             missionStartTime: Date.now(),
+
             
             increaseNDRange() {
                 const currentIndex = this.ndRangeOptions.indexOf(this.ndRange);
@@ -860,23 +849,11 @@
                 this.lat = Utils.clamp(this.lat, -90, 90);
             },
 
-            formatPosition(includeDMS = false) {
-                if (includeDMS) {
-                    const latDeg = Math.floor(Math.abs(this.lat));
-                    const latMin = Math.floor((Math.abs(this.lat) - latDeg) * 60);
-                    const latSec = ((Math.abs(this.lat) - latDeg - latMin/60) * 3600).toFixed(1);
-                    const latDir = this.lat >= 0 ? 'N' : 'S';
-                    
-                    const lonDeg = Math.floor(Math.abs(this.lon));
-                    const lonMin = Math.floor((Math.abs(this.lon) - lonDeg) * 60);
-                    const lonSec = ((Math.abs(this.lon) - lonDeg - lonMin/60) * 3600).toFixed(1);
-                    const lonDir = this.lon >= 0 ? 'E' : 'W';
-                    
-                    return `${latDeg}°${latMin}'${latSec}"${latDir} ${lonDeg}°${lonMin}'${lonSec}"${lonDir}`;
-                }
-                
-                const latStr = Math.abs(this.lat).toFixed(4) + (this.lat >= 0 ? '°N' : '°S');
-                const lonStr = Math.abs(this.lon).toFixed(4) + (this.lon >= 0 ? '°E' : '°W');
+            formatPosition() {
+                const latDir = this.lat >= 0 ? 'N' : 'S';
+                const lonDir = this.lon >= 0 ? 'E' : 'W';
+                const latStr = `${latDir}${Math.abs(this.lat).toFixed(4)}`;
+                const lonStr = `${lonDir}${Math.abs(this.lon).toFixed(4)}`;
                 return `${latStr} ${lonStr}`;
             }
         };
@@ -886,6 +863,57 @@
         // ========================================
 
         const CommSystem = {
+            // Ship commSystem logic moved here:
+            Mode: 'SATELLITE', // SATELLITE, QUANTUM, LASER
+            satellites: 12,
+            encryption: 'AES-2048', // QUANTUM-KEY, LASER-SYNC.
+            dataRate: 'HIGH', // LOW, MEDIUM, HIGH
+            latency: 0.5, // nanoseconds
+            signalStrength: 90,
+            bandwidth: 100,
+            interference: 30,
+
+            update() {
+                // Simulate satellite availability based on position and depth
+                const depthFactor = Math.max(0, 1 - (Ship.depth / 3000));
+                this.satellites = Math.floor(3 + Math.random() * 5 * depthFactor);
+                
+                // Signal strength affected by depth, speed, and random interference
+                const baseStrength = 85 + Math.random() * 15;
+                const depthPenalty = (Ship.depth / 2400) * 40;
+                const speedBonus = Math.min(5, Ship.speed / 10);
+                this.interference = Math.random() * 10;
+                this.signalStrength = Math.max(0, Math.min(100, Math.round(baseStrength - depthPenalty + speedBonus - this.interference)));
+            },
+            
+            getStatus() {
+                return {
+                    satellites: this.satellites,
+                    signalStrength: this.signalStrength,
+                    commMode: this.commMode,
+                    dataRate: this.dataRate,
+                    latency: this.latency,
+                    encryption: this.encryption,
+                    bandwidth: this.bandwidth,
+                    interference: this.interference
+                };
+            },
+
+            getSignalBars() {
+                if (this.signalStrength > 80) return '▂▃▅▆█';
+                if (this.signalStrength > 60) return '▂▃▅▆░';
+                if (this.signalStrength > 40) return '▂▃▅░░';
+                if (this.signalStrength > 20) return '▂▃░░░';
+                return '▂░░░░';
+            },
+            
+            getSignalColor() {
+                if (this.signalStrength > 70) return COLORS.primaryGreen;
+                if (this.signalStrength > 40) return COLORS.primaryOrange;
+                return COLORS.errorRed;
+            },
+
+            // Existing CommSystem properties and methods
             messages: [],
             unreadCount: 0,
             
@@ -899,6 +927,11 @@
                 
                 // Show notification
                 this.showNotification(msg);
+                
+                // Refresh comm display if it's active
+                if (Ship.displayMode === 'comms' && CommDisplayManager) {
+                    CommDisplayManager.refresh();
+                }
             },
             
             showNotification(msg) {
@@ -921,6 +954,263 @@
                 // Look up in crew first, then contacts
                 const contacts = window.contactsData || {};
                 return contacts.crew?.[contactId] || contacts.contacts?.[contactId];
+            }
+        };
+
+        // ========================================
+        // COMMUNICATION DISPLAY MANAGER
+        // ========================================
+
+        const CommDisplayManager = {
+            currentPage: 0,
+            messagesPerPage: 8,
+            selectedMessageId: null,
+            
+            init() {
+                const prevBtn = document.getElementById('comm-prev');
+                const nextBtn = document.getElementById('comm-next');
+                
+                if (prevBtn) prevBtn.onclick = () => this.prevPage();
+                if (nextBtn) nextBtn.onclick = () => this.nextPage();
+                
+                // Select first message by default if available
+                if (CommSystem.messages.length > 0) {
+                    this.selectedMessageId = CommSystem.messages[0].id;
+                }
+                
+                this.updateMessageList();
+                this.updateMessageDetail();
+            },
+            
+            updateMessageList() {
+                const listElement = document.getElementById('comm-list');
+                if (!listElement) return;
+                
+                if (CommSystem.messages.length === 0) {
+                    listElement.innerHTML = `
+                        <div style="text-align: center; padding: 20px;">
+                            <p style="color: ${COLORS.textGray};">NO MESSAGES</p>
+                            <p style="color: ${COLORS.textGray}; font-size: 10px; margin-top: 10px;">
+                                Messages from crew<br>and mission control<br>will appear here
+                            </p>
+                        </div>
+                    `;
+                    return;
+                }
+                
+                let html = `<div style="border-bottom: 1px solid ${COLORS.primaryCyan}; padding-bottom: 5px; margin-bottom: 5px;">`;
+                html += `<span style="color: ${COLORS.primaryGreen};">MESSAGES (${CommSystem.messages.length})</span>`;
+                if (CommSystem.unreadCount > 0) {
+                    html += `<span style="color: ${COLORS.primaryOrange}; margin-left: 10px;">${CommSystem.unreadCount} NEW</span>`;
+                }
+                html += `</div>`;
+                
+                const startIdx = this.currentPage * this.messagesPerPage;
+                const endIdx = Math.min(startIdx + this.messagesPerPage, CommSystem.messages.length);
+                const pageMessages = CommSystem.messages.slice(startIdx, endIdx);
+                
+                pageMessages.forEach((msg, idx) => {
+                    const contact = CommSystem.getContactInfo(msg.from);
+                    const isSelected = msg.id === this.selectedMessageId;
+                    const isUnread = !msg.read;
+                    
+                    const bgColor = isSelected ? COLORS.buttonActive : 'transparent';
+                    const textColor = isUnread ? COLORS.primaryGreen : COLORS.textGray;
+                    const marker = isSelected ? '►' : ' ';
+                    const unreadMarker = isUnread ? '●' : ' ';
+                    
+                    const typeColor = msg.type === 'mission_briefing' ? COLORS.primaryOrange : 
+                                    msg.type === 'event' ? COLORS.primaryCyan : 
+                                    COLORS.primaryGreen;
+                    
+                    html += `<div style="color: ${textColor}; margin: 3px 0; font-size: 11px; cursor: pointer; 
+                                        padding: 4px; background-color: ${bgColor}; border-left: 3px solid ${typeColor};" 
+                                onmouseover="this.style.backgroundColor='${COLORS.buttonActive}'" 
+                                onmouseout="this.style.backgroundColor='${isSelected ? COLORS.buttonActive : 'transparent'}'"
+                                onclick="CommDisplayManager.selectMessage(${msg.id});">`;
+                    
+                    html += `<div style="display: flex; justify-content: space-between;">`;
+                    html += `<span>${marker}${unreadMarker} ${contact?.name.substring(0, 15) || 'Unknown'}</span>`;
+                    const time = new Date(msg.timestamp);
+                    html += `<span style="font-size: 9px;">${time.toLocaleTimeString().substring(0, 5)}</span>`;
+                    html += `</div>`;
+                    
+                    html += `<div style="color: ${COLORS.textWhite}; font-size: 10px; margin-left: 15px; 
+                                        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">`;
+                    html += msg.subject.substring(0, 25);
+                    html += `</div>`;
+                    
+                    html += `</div>`;
+                });
+                
+                const totalPages = Math.ceil(CommSystem.messages.length / this.messagesPerPage);
+                if (totalPages > 1) {
+                    html += `<div style="border-top: 1px solid ${COLORS.textGray}; margin-top: 10px; 
+                                        padding-top: 5px; text-align: center; color: ${COLORS.textGray}; font-size: 10px;">`;
+                    html += `PAGE ${this.currentPage + 1}/${totalPages}</div>`;
+                }
+                
+                listElement.innerHTML = html;
+            },
+            
+            updateMessageDetail() {
+                const detailElement = document.getElementById('comm-message-detail');
+                if (!detailElement) return;
+                
+                const msg = CommSystem.messages.find(m => m.id === this.selectedMessageId);
+                
+                if (!msg) {
+                    detailElement.innerHTML = `
+                        <div style="text-align: center; padding: 40px; color: ${COLORS.textGray};">
+                            <p>SELECT A MESSAGE</p>
+                        </div>
+                    `;
+                    return;
+                }
+                
+                // Mark as read
+                CommSystem.markAsRead(msg.id);
+                
+                const contact = CommSystem.getContactInfo(msg.from);
+                const typeColor = msg.type === 'mission_briefing' ? COLORS.primaryOrange : 
+                                msg.type === 'event' ? COLORS.primaryCyan : 
+                                COLORS.primaryGreen;
+                
+                let html = '';
+                
+                // Header
+                html += `<div style="border-bottom: 2px solid ${typeColor}; padding-bottom: 10px; margin-bottom: 15px;">`;
+                html += `<div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 8px;">`;
+                html += `<div>`;
+                html += `<div style="color: ${typeColor}; font-weight: bold; font-size: 16px;">${contact?.name || 'Unknown'}</div>`;
+                html += `<div style="color: ${COLORS.textGray}; font-size: 11px;">${contact?.role || ''}</div>`;
+                html += `</div>`;
+                const time = new Date(msg.timestamp);
+                html += `<div style="color: ${COLORS.textGray}; font-size: 11px; text-align: right;">`;
+                html += `${time.toLocaleTimeString()}<br>${time.toLocaleDateString()}`;
+                html += `</div>`;
+                html += `</div>`;
+                html += `<div style="color: ${COLORS.textWhite}; font-size: 14px; font-weight: bold;">${msg.subject}</div>`;
+                html += `</div>`;
+                
+                // Message body
+                html += `<div style="color: ${COLORS.textWhite}; font-size: 13px; line-height: 1.6; 
+                                    flex-grow: 1; margin-bottom: 15px;">`;
+                html += msg.message;
+                html += `</div>`;
+                
+                // Mission objectives (if mission briefing)
+                if (msg.type === 'mission_briefing' && MissionSystem.activeMission) {
+                    const mission = MissionSystem.activeMission;
+                    html += `<div style="border-top: 1px solid ${COLORS.textGray}; padding-top: 15px; margin-top: 15px;">`;
+                    html += `<div style="color: ${COLORS.primaryGreen}; font-weight: bold; margin-bottom: 10px;">PRIMARY OBJECTIVES:</div>`;
+                    
+                    mission.objectives.primary.forEach((obj, idx) => {
+                        const status = obj.completed ? '✓' : '○';
+                        const statusColor = obj.completed ? COLORS.primaryGreen : COLORS.textGray;
+                        html += `<div style="color: ${statusColor}; font-size: 12px; margin-bottom: 5px;">`;
+                        html += `${status} ${obj.desc}`;
+                        if (obj.type === 'samples' || obj.type === 'specimens') {
+                            html += ` (${obj.current}/${obj.target})`;
+                        }
+                        html += `</div>`;
+                    });
+                    
+                    if (mission.objectives.secondary.length > 0) {
+                        html += `<div style="color: ${COLORS.primaryCyan}; font-weight: bold; margin-top: 10px; margin-bottom: 10px;">SECONDARY OBJECTIVES:</div>`;
+                        mission.objectives.secondary.forEach((obj, idx) => {
+                            const status = obj.completed ? '✓' : '○';
+                            const statusColor = obj.completed ? COLORS.primaryGreen : COLORS.textGray;
+                            html += `<div style="color: ${statusColor}; font-size: 12px; margin-bottom: 5px;">`;
+                            html += `${status} ${obj.desc}`;
+                            if (obj.type === 'samples' || obj.type === 'specimens') {
+                                html += ` (${obj.current}/${obj.target})`;
+                            }
+                            html += `</div>`;
+                        });
+                    }
+                    html += `</div>`;
+                }
+                
+                // Choices (if event with choices)
+                if (msg.choices && msg.choices.length > 0) {
+                    MFDDisplayManager.setScratchpad('RESPONSE: ' + msg.subject);
+                }
+                
+                detailElement.innerHTML = html;
+                
+                // Update message list to reflect read status
+                this.updateMessageList();
+            },
+            
+            selectMessage(messageId) {
+                this.selectedMessageId = messageId;
+                this.updateMessageDetail();
+                this.updateMessageList();
+            },
+            
+            handleChoiceResponse(messageId) {
+                // Remove choices from the message after responding
+                const msg = CommSystem.messages.find(m => m.id === messageId);
+                if (msg) {
+                    delete msg.choices;
+                }
+                this.updateMessageDetail();
+            },
+            
+            nextPage() {
+                const totalPages = Math.ceil(CommSystem.messages.length / this.messagesPerPage);
+                if (this.currentPage < totalPages - 1) {
+                    this.currentPage++;
+                    this.updateMessageList();
+                }
+            },
+            
+            prevPage() {
+                if (this.currentPage > 0) {
+                    this.currentPage--;
+                    this.updateMessageList();
+                }
+            },
+            
+            refresh() {
+                this.updateMessageList();
+                this.updateMessageDetail();
+            }
+        };
+
+        // ========================================
+        // MFD DISPLAY MANAGER
+        // ========================================
+        const MFDDisplayManager = {
+            currentMode: 'HELM',
+            currentVariable: '',
+            scratchpad: '',
+
+            updateDisplay() {
+                document.getElementById('mfd-line1').innerText = this.currentMode;
+                document.getElementById('mfd-line2').innerText = this.currentVariable;
+                document.getElementById('mfd-line3').innerText = this.scratchpad;
+            },
+
+            setMode(mode) {
+                this.currentMode = mode.toUpperCase();
+                this.updateDisplay();
+            },
+
+            setVariable(varName) {
+                this.currentVariable = varName.toUpperCase();
+                this.updateDisplay();
+            },
+
+            setScratchpad(text) {
+                this.scratchpad = text;
+                this.updateDisplay();
+            },
+
+            clearScratchpad() {
+                this.scratchpad = '';
+                this.updateDisplay();
             }
         };
 
@@ -1270,7 +1560,22 @@
                 } else {
                     Instruments.drawNavigationDisplay();
                 }
+            },
+
+            drawRangeIndicator(ctx, w, h) {
+                ctx.fillStyle = COLORS.textWhite;
+                ctx.font = '14px Courier New';
+                ctx.textAlign = 'right';
+                ctx.fillText(`RNG: ${Ship.ndRange}nm`, w - 20, h - 20);
+            },
+
+            drawPositionInfo(ctx, w, h) {
+                ctx.fillStyle = COLORS.primaryCyan;
+                ctx.font = '12px Courier New';
+                ctx.textAlign = 'left';
+                ctx.fillText(Ship.formatPosition(), 20, h - 20);
             }
+            
         };
         
         // ========================================
@@ -1284,6 +1589,7 @@
             updateAll() {
                 this.updateScreen();
                 this.updateButtons();
+                MFDDisplayManager.updateDisplay();
             },
             
             updateScreen() {
@@ -1335,43 +1641,39 @@
             },
 
             renderComms() {
-                let html = '<div style="padding: 20px; height: 100%; overflow-y: auto;">';
-                html += `<h3 class="screen-subtitle">COMMUNICATIONS (${CommSystem.unreadCount} unread)</h3>`;
+                this.screenContent.innerHTML = `
+                    <div style="display: flex; height: 100%; gap: 10px;">
+                        <!-- Left Panel: Message List and Comm Status -->
+                        <div id="comm-panel" style="width: 35%; display: flex; flex-direction: column; gap: 10px;">
+                            <!-- Communication System Status -->
+                            <div style="background-color: ${COLORS.secondaryBg}; border: 2px solid ${COLORS.primaryCyan}; 
+                                        padding: 10px; border-radius: 4px;">
+                                <div style="color: ${COLORS.primaryGreen}; font-weight: bold; font-size: 14px; 
+                                            margin-bottom: 8px; text-align: center; border-bottom: 1px solid ${COLORS.primaryCyan}; 
+                                            padding-bottom: 5px;">COMM STATUS</div>
+                                <div id="comm-status-display" style="font-family: 'Courier New', monospace; font-size: 11px; 
+                                                                    line-height: 1.5;"></div>
+                            </div>
+                            
+                            <!-- Message List -->
+                            <div style="background-color: ${COLORS.screenBg}; border: 2px solid ${COLORS.primaryCyan}; 
+                                        padding: 10px; flex-grow: 1; overflow-y: auto; font-family: 'Courier New', monospace;">
+                                <div id="comm-list" style="color: ${COLORS.primaryCyan}; font-size: 12px; line-height: 1.4;"></div>
+                            </div>
+                        </div>
+                        
+                        <!-- Right Panel: Message Detail -->
+                        <div id="comm-detail" style="width: 65%; background-color: ${COLORS.screenBg}; 
+                                                            border: 2px solid ${COLORS.primaryCyan}; padding: 20px; 
+                                                            overflow-y: auto; display: flex; flex-direction: column;">
+                            <div id="comm-message-detail"></div>
+                        </div>
+                    </div>
+                `;
                 
-                if (CommSystem.messages.length === 0) {
-                    html += '<p style="text-align: center; color: var(--text-gray); margin-top: 40px;">No messages</p>';
-                } else {
-                    CommSystem.messages.forEach(msg => {
-                        const contact = CommSystem.getContactInfo(msg.from);
-                        const readStyle = msg.read ? 'opacity: 0.6;' : '';
-                        const typeColor = msg.type === 'mission_briefing' ? 'var(--primary-orange)' : 
-                                        msg.type === 'event' ? 'var(--primary-cyan)' : 
-                                        'var(--primary-green)';
-                        
-                        html += `<div style="border: 2px solid ${typeColor}; padding: 10px; margin-bottom: 10px; ${readStyle} cursor: pointer;"
-                                    onclick="CommSystem.markAsRead(${msg.id}); Display.renderComms();">`;
-                        html += `<div style="display: flex; justify-content: space-between; margin-bottom: 5px;">`;
-                        html += `<span style="color: ${typeColor}; font-weight: bold;">${contact?.name || 'Unknown'}</span>`;
-                        html += `<span style="color: var(--text-gray); font-size: 11px;">${new Date(msg.timestamp).toLocaleTimeString()}</span>`;
-                        html += `</div>`;
-                        html += `<div style="color: var(--text-white); font-size: 14px; margin-bottom: 5px;">${msg.subject}</div>`;
-                        html += `<div style="color: var(--text-gray); font-size: 12px;">${msg.message}</div>`;
-                        
-                        if (msg.choices) {
-                            html += '<div style="margin-top: 10px; display: flex; gap: 5px;">';
-                            msg.choices.forEach(choice => {
-                                html += `<button onclick="event.stopPropagation(); (${choice.action.toString()})(); Display.renderComms();" 
-                                                style="flex: 1; padding: 5px; font-size: 11px;">${choice.text}</button>`;
-                            });
-                            html += '</div>';
-                        }
-                        
-                        html += '</div>';
-                    });
-                }
-                
-                html += '</div>';
-                this.screenContent.innerHTML = html;
+                // Initialize the comm system UI
+                CommDisplayManager.init();
+                CommDisplayManager.updateCommStatus();
             },
 
             renderSensors() {
@@ -1391,10 +1693,6 @@
                             <div style="background-color: ${COLORS.screenBg}; border: 2px solid ${COLORS.primaryCyan}; 
                                         padding: 10px; flex-grow: 1; overflow-y: auto; font-family: 'Courier New', monospace;">
                                 <div id="fmc-content" style="color: ${COLORS.primaryCyan}; font-size: 12px; line-height: 1.4;"></div>
-                            </div>
-                            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 3px;">
-                                <button id="fmc-prev" style="font-size: 11px; padding: 5px;">◄ PREV</button>
-                                <button id="fmc-next" style="font-size: 11px; padding: 5px;">NEXT ►</button>
                             </div>
                         </div>
                         <div style="width: 70%; display: flex; align-items: center; justify-content: center;">
@@ -1431,14 +1729,12 @@
                 
                 const activeBtn = document.getElementById(`btn-${Ship.displayMode}`);
                 if (activeBtn) activeBtn.classList.add('active');
-                
-                document.getElementById('btn-lights').classList.toggle('active', Ship.lights);
-                document.getElementById('btn-sonar').classList.toggle('active', Ship.sonar);
+                MFDDisplayManager.setMode(Ship.displayMode);
             }
         };
 
         // ========================================
-        // INSTRUMENTS - PFD Canvas Drawings
+        // HELM Display - PFD and ND
         // ========================================
 
         const Instruments = {
@@ -1741,6 +2037,8 @@
                 NDRenderer.drawWaypoints(ctx, centerX, centerY, radius, Ship.ndRange, Ship.heading, false);
                 NDRenderer.drawOwnship(ctx, centerX, centerY);
                 NDRenderer.drawHeadingBox(ctx, centerX, centerY, Ship.heading, 25);
+                NDRenderer.drawRangeIndicator(ctx, w, h);
+                NDRenderer.drawPositionInfo(ctx, w, h);
             }
         };
         
@@ -2273,9 +2571,9 @@
             },
 
             updateDisplay() {
-                MFD.displayLines[0].textContent = 'WAYPOINT MENU';
-                MFD.displayLines[1].textContent = `${WaypointSystem.waypoints.length} WAYPOINTS`;
-                MFD.displayLines[2].textContent = 'SELECT FUNCTION';
+                MFD.displayLines[0].textContent = 'WAYPOINTS';
+                MFD.displayLines[1].textContent = Ship.getTime('utc');
+                MFD.displayLines[2].textContent = Ship.formatPosition();
                 this.updateSoftKeys();
             },
 
@@ -2303,7 +2601,7 @@
                 this.stepIndex = 0;
                 this.categoryIndex = 0;
                 this.tempWaypoint = {
-                    name: '',
+                    name: 'WPT' + WaypointSystem.nextId,
                     lat: Ship.lat,
                     lon: Ship.lon,
                     depth: Ship.depth,
@@ -2386,7 +2684,7 @@
                         break;
                         
                     case 'depth':
-                        const depth = parseFloat(input);
+                        const depth = parseFloat(input) || Ship.depth;
                         if (!isNaN(depth) && depth >= 0 && depth <= CONFIG.DEPTH.MAX) {
                             this.tempWaypoint.depth = depth;
                             this.nextStep();
@@ -2444,12 +2742,12 @@
             updateDisplay() {
                 const step = this.steps[this.stepIndex];
                 const prompts = {
-                    name: 'ENTER NAME',
-                    lat: 'ENTER LAT',
-                    lon: 'ENTER LON',
-                    depth: 'ENTER DEPTH (m)',
-                    category: 'SELECT CATEGORY',
-                    type: 'SELECT TYPE',
+                    name: 'NAME',
+                    lat: 'LAT',
+                    lon: 'LON',
+                    depth: 'DEPTH (m)',
+                    category: 'CATEGORY',
+                    type: 'TYPE',
                     confirm: 'CONFIRM? (Y/N)'
                 };
                 
@@ -2908,16 +3206,6 @@
 
         const Controls = {
             init() {
-                // System buttons
-                document.getElementById('btn-lights').onclick = () => {
-                    Ship.toggleLights();
-                    Display.updateAll();
-                };
-                
-                document.getElementById('btn-sonar').onclick = () => {
-                    Ship.toggleSonar();
-                    Display.updateAll();
-                };
                 
                 // Display mode buttons
                 document.getElementById('btn-external').onclick = () => {
@@ -2996,6 +3284,16 @@
                 }
             }
         };
+
+        // ========================================
+        // MFD BUTTON HANDLERS
+        // ========================================
+        document.querySelectorAll('.mfd-button-grid button').forEach(btn => {
+            btn.addEventListener('click', e => {
+                const key = e.target.dataset.key;
+                MFDDisplayManager.setVariable(key);
+            });
+        });
 
         Controls.init();
         MissionSystem.init();
