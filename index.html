@@ -1200,6 +1200,7 @@
         // ========================================
         // VIEW - MFD DISPLAY MANAGER
         // ========================================
+        // This should be used but isn't.
         const MFDDisplayManager = {
             currentMode: 'HELM',
             currentVariable: '',
@@ -1248,18 +1249,20 @@
             },
             
             createWaypoint(name, lat, lon, depth, category, type) {
-                const waypoint = {
+                const catDef = this.categories[category] || this.categories.NAVIGATION;
+
+                const wp = {
                     id: this.nextId++,
-                    name: name || `WPT${String(this.nextId - 1).padStart(3, '0')}`,
-                    lat: parseFloat(lat),   // ← Ensure it's a number
-                    lon: parseFloat(lon),   // ← Ensure it's a number
-                    depth: parseFloat(depth) || 0,  // ← Ensure it's a number
-                    category: category || 'NAVIGATION',
-                    type: type || 'WAYPOINT',
-                    created: Date.now()
+                    name,
+                    lat,
+                    lon,
+                    depth,
+                    category,
+                    type,
+                    color: catDef.color || '#ffffff'
                 };
-                this.waypoints.push(waypoint);
-                return waypoint;
+                this.waypoints.push(wp);
+                return wp;
             },
             
             deleteWaypoint(id) {
@@ -1794,7 +1797,7 @@
 
             drawHelmND() {
                 this.draw('canvas-nd', {
-                    showLabels: false,
+                    showLabels: true,
                     ownshipSize: 'normal',
                     enableClick: true,
                     headingBoxY: 25,
@@ -1945,48 +1948,75 @@
             drawWaypoints(ctx, centerX, centerY, radius, range, heading, showLabels) {
                 if (!WaypointSystem.waypoints.length) return;
                 
-                WaypointSystem.waypoints.forEach(waypoint => {
-                    const { bearing, distance } = WaypointSystem.calculateBearingDistance(Ship.lat, Ship.lon, waypoint.lat, waypoint.lon);
-                    if (distance > range) return;
-                    
-                    const angle = (bearing - heading) * Math.PI / 180;
-                    const distPx = (distance / range) * radius;
-                    const x = centerX + Math.sin(angle) * distPx;
-                    const y = centerY - Math.cos(angle) * distPx;
-                    
-                    const color = WaypointSystem.categories[waypoint.category]?.color || COLORS.textWhite;
-                    const isActive = waypoint.id === WaypointSystem.activeWaypointId;
-                    
-                    ctx.fillStyle = color;
-                    ctx.strokeStyle = color;
-                    ctx.lineWidth = 2;
-                    
-                    if (isActive) {
-                        ctx.beginPath();
-                        ctx.arc(x, y, 10, 0, Math.PI * 2);
-                        ctx.stroke();
-                        
-                        ctx.setLineDash([5, 5]);
-                        ctx.beginPath();
-                        ctx.moveTo(centerX, centerY);
-                        ctx.lineTo(x, y);
-                        ctx.stroke();
-                        ctx.setLineDash([]);
+                
+                WaypointSystem.waypoints.forEach(wp => {
+                    ctx.save();
+                    ctx.strokeStyle = wp.color;
+                    ctx.fillStyle = wp.color;
+
+                    // Convert waypoint lat/lon to display coordinates
+                    const pos = NavigationDisplay.latLonToScreen(wp.lat, wp.lon, centerX, centerY, radius, range, heading);
+                    if (!pos) { ctx.restore(); return; }
+
+                    // Draw different symbols per category
+                    const size = 6;
+                    ctx.beginPath();
+
+                    switch (wp.category) {
+                        case 'NAVIGATION':
+                            ctx.arc(pos.x, pos.y, size, 0, 2 * Math.PI);
+                            break;
+                        case 'CONTROL':
+                            ctx.moveTo(pos.x, pos.y - size);
+                            ctx.lineTo(pos.x + size, pos.y + size);
+                            ctx.lineTo(pos.x - size, pos.y + size);
+                            ctx.closePath();
+                            break;
+                        case 'RESEARCH':
+                            ctx.moveTo(pos.x, pos.y - size);
+                            ctx.lineTo(pos.x + size, pos.y);
+                            ctx.lineTo(pos.x, pos.y + size);
+                            ctx.lineTo(pos.x - size, pos.y);
+                            ctx.closePath();
+                            break;
+                        default:
+                            ctx.arc(pos.x, pos.y, size, 0, 2 * Math.PI);
                     }
-                    
-                    this.drawWaypointSymbol(ctx, x, y, waypoint.type, color, isActive);
-                    
+                    ctx.stroke();
+                    ctx.fill();
+
+                    // Label with name
                     if (showLabels) {
-                        ctx.font = isActive ? 'bold 12px Courier New' : '11px Courier New';
+                        ctx.font = '12px sans-serif';
                         ctx.textAlign = 'center';
-                        ctx.fillText(waypoint.name, x, y - 12);
-                        
-                        if (isActive) {
-                            ctx.font = '10px Courier New';
-                            ctx.fillText(`${bearing}° ${distance}nm`, x, y + 18);
-                        }
+                        ctx.fillText(wp.name, pos.x, pos.y - 10);
                     }
+
+                    ctx.restore();
                 });
+            },
+
+            // Helper: Convert lat/lon to screen coordinates for ND
+            latLonToScreen(lat, lon, centerX, centerY, radius, range, heading) {
+                // If called as NavigationDisplay.latLonToScreen(wp.lat, wp.lon), fallback to Ship position
+                // Use Ship.lat, Ship.lon as center
+                if (typeof centerX === 'undefined') {
+                    // fallback for usage: NavigationDisplay.latLonToScreen(lat, lon)
+                    // Assume ND radius 200, range Ship.ndRange, heading Ship.heading, center at (200,200)
+                    centerX = 200;
+                    centerY = 200;
+                    radius = 200;
+                    range = Ship.ndRange;
+                    heading = Ship.heading;
+                }
+                // Calculate bearing/distance from ownship to waypoint
+                const { bearing, distance } = WaypointSystem.calculateBearingDistance(Ship.lat, Ship.lon, lat, lon);
+                if (distance > range) return null;
+                const angle = (bearing - heading) * Math.PI / 180;
+                const distPx = (distance / range) * radius;
+                const x = centerX + Math.sin(angle) * distPx;
+                const y = centerY - Math.cos(angle) * distPx;
+                return { x, y };
             },
             
             drawWaypointSymbol(ctx, x, y, type, color, isActive) {
@@ -2163,7 +2193,7 @@
                     html += `<div style="color: ${color}; margin: 3px 0; font-size: 11px; cursor: pointer; padding: 2px;" 
                                 onmouseover="this.style.backgroundColor='${COLORS.buttonActive}'" 
                                 onmouseout="this.style.backgroundColor='transparent'"
-                                onclick="WaypointSystem.directTo(${wpt.id}); NavFMC.update(); NavDisplay.draw();">`;
+                                onclick="WaypointSystem.directTo(${wpt.id}); NavFMC.update(); NavigationDisplay.drawNavND();">`;
                     html += `${marker}${String(num).padStart(2, '0')} ${(wpt.name + ' '.repeat(12)).substring(0, 12)}</div>`;
                     
                     html += `<div style="color: ${COLORS.textGray}; margin-left: 15px; font-size: 10px;">`;
@@ -2320,7 +2350,6 @@
                     case 'F5': MFD.setPage(HeadingPage); break;
                     case 'F6': MFD.setPage(DepthPage); break;
                     case 'F7': MFD.setPage(RangePage); break;
-                    case 'F8': MFD.setPage(MissionMainPage); break;
                 }
             },
 
@@ -2333,18 +2362,17 @@
 
             updateSoftKeys() {
                 MFD.showAllSoftKeys();
-                MFD.setSoftKeyLabel(4, 'SPD');
-                MFD.setSoftKeyLabel(5, 'HDG');
-                MFD.setSoftKeyLabel(6, 'DEP');
-                MFD.setSoftKeyLabel(7, 'RNG');
-                MFD.setSoftKeyLabel(8, 'MISS');
-                MFD.hideSoftKeys([1, 2, 3, 9]);
+                MFD.setSoftKeyLabel(4, 'SPEED');
+                MFD.setSoftKeyLabel(5, 'HEADING');
+                MFD.setSoftKeyLabel(6, 'DEPTH');
+                MFD.setSoftKeyLabel(7, 'RANGE');
+                MFD.hideSoftKeys([1, 2, 3, 8, 9]);
             },
 
             exit() {}
         };
 
-        // SPEED PAGE
+        // SPEED SUB-PAGE
         const SpeedPage = {
             enter() {
                 MFD.showKeypads();
@@ -2375,14 +2403,14 @@
             updateDisplay() {
                 MFD.displayLines[0].textContent = 'SPEED';
                 MFD.displayLines[1].textContent = `${Ship.speed} → ${Ship.targetSpeed} kts`;
-                MFD.displayLines[2].textContent = MFD.inputBuffer ? `> ${MFD.inputBuffer}` : '> ENT SPD';
+                MFD.displayLines[2].textContent = MFD.inputBuffer ? `> ${MFD.inputBuffer}` : '> ENT SPEED';
                 this.updateSoftKeys();
             },
 
             updateSoftKeys() {
                 MFD.showAllSoftKeys();
                 MFD.setSoftKeyLabel(2, '↑');
-                MFD.setSoftKeyLabel(5, 'SPD');
+                MFD.setSoftKeyLabel(5, 'SPEED');
                 MFD.setSoftKeyLabel(8, '↓');
                 MFD.hideSoftKeys([1, 3, 4, 6, 7, 9]);
             },
@@ -2392,7 +2420,7 @@
             }
         };
 
-        // HEADING PAGE
+        // HEADING SUB-PAGE
         const HeadingPage = {
             enter() {
                 MFD.showKeypads();
@@ -2430,7 +2458,7 @@
             updateSoftKeys() {
                 MFD.showAllSoftKeys();
                 MFD.setSoftKeyLabel(4, '←');
-                MFD.setSoftKeyLabel(5, 'HDG');
+                MFD.setSoftKeyLabel(5, 'HEADING');
                 MFD.setSoftKeyLabel(6, '→');
                 MFD.hideSoftKeys([1, 2, 3, 7, 8, 9]);
             },
@@ -2440,7 +2468,7 @@
             }
         };
 
-        // DEPTH PAGE
+        // DEPTH SUB-PAGE
         const DepthPage = {
             enter() {
                 MFD.showKeypads();
@@ -2478,7 +2506,7 @@
             updateSoftKeys() {
                 MFD.showAllSoftKeys();
                 MFD.setSoftKeyLabel(2, '↑');
-                MFD.setSoftKeyLabel(5, 'DEP');
+                MFD.setSoftKeyLabel(5, 'DEPTH');
                 MFD.setSoftKeyLabel(8, '↓');
                 MFD.hideSoftKeys([1, 3, 4, 6, 7, 9]);
             },
@@ -2488,7 +2516,7 @@
             }
         };
 
-        // RANGE PAGE
+        // RANGE SUB-PAGE
         const RangePage = {
             enter() {
                 MFD.hideKeypads();
@@ -2523,7 +2551,7 @@
             updateSoftKeys() {
                 MFD.showAllSoftKeys();
                 MFD.setSoftKeyLabel(2, '↑');
-                MFD.setSoftKeyLabel(5, 'RNG');
+                MFD.setSoftKeyLabel(5, 'RANGE');
                 MFD.setSoftKeyLabel(8, '↓');
                 MFD.hideSoftKeys([1, 3, 4, 6, 7, 9]);
             },
@@ -2545,7 +2573,7 @@
             },
 
             updateDisplay() {
-                MFD.displayLines[0].textContent = 'NAV';
+                MFD.displayLines[0].textContent = 'NAVIGATION';
                 MFD.displayLines[1].textContent = Ship.getTime('utc');
                 MFD.displayLines[2].textContent = Ship.formatPosition();
                 this.updateSoftKeys();
@@ -2553,18 +2581,72 @@
 
             updateSoftKeys() {
                 MFD.showAllSoftKeys();
-                MFD.setSoftKeyLabel(5, 'WPT');
+                MFD.setSoftKeyLabel(5, 'WAYPT');
                 MFD.hideSoftKeys([1, 2, 3, 4, 6, 7, 8, 9]);
             },
 
             exit() {}
         };
 
-        // ========================================
-        // WAYPOINT MFD PAGES
-        // ========================================
+        // COMM MAIN PAGE
+        const CommMainPage = {
+            enter() {
+                MFD.hideKeypads();
+                this.updateDisplay();
+            },
 
-        // WAYPOINT MENU PAGE
+            handleSoftKey(key) {
+                switch(key) {
+                    case 'F8': MFD.setPage(MissionMainPage); break;
+                }
+            },
+
+            updateDisplay() {
+                MFD.displayLines[0].textContent = 'COMMUNICATIONS';
+                MFD.displayLines[1].textContent = `${Ship.speed}kts ${Ship.heading}° ${Ship.depth}m`;
+                MFD.displayLines[2].textContent = Ship.formatPosition();
+                this.updateSoftKeys();
+            },
+
+            updateSoftKeys() {
+                MFD.showAllSoftKeys();
+                MFD.setSoftKeyLabel(8, 'TASKS');
+                MFD.hideSoftKeys([1, 2, 3, 4, 5, 6, 7, 9]);
+            },
+
+            exit() {}
+        };
+
+        // SENSORS MAIN PAGE
+        const SensorsMainPage = {
+            enter() {
+                MFD.hideKeypads();
+                this.updateDisplay();
+            },
+
+            handleSoftKey(key) {
+                switch(key) {
+                    case 'F5': MFD.setPage(NavMainPage); break; // Change to sonar sub-page
+                }
+            },
+
+            updateDisplay() {
+                MFD.displayLines[0].textContent = 'SENSORS';
+                MFD.displayLines[1].textContent = `${Ship.speed}kts ${Ship.heading}° ${Ship.depth}m`;
+                MFD.displayLines[2].textContent = Ship.formatPosition();
+                this.updateSoftKeys();
+            },
+
+            updateSoftKeys() {
+                MFD.showAllSoftKeys();
+                MFD.hideSoftKeys([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+            },
+
+            exit() {}
+        };
+
+
+        // WAYPOINT MENU SUB-PAGE
         const WaypointMenuPage = {
             enter() {
                 MFD.hideKeypads();
@@ -2592,16 +2674,16 @@
                 MFD.setSoftKeyLabel(1, 'D→');
                 MFD.setSoftKeyLabel(2, 'ADD');
                 MFD.setSoftKeyLabel(3, 'DEL');
-                MFD.setSoftKeyLabel(5, 'WPT');
+                MFD.setSoftKeyLabel(5, 'WAYPT');
                 MFD.hideSoftKeys([4, 6, 7, 8, 9]);
             },
 
             exit() {}
         };
 
-        // ADD WAYPOINT PAGE
+        // ADD WAYPOINT SUB-PAGE
         const AddWaypointPage = {
-            steps: ['name', 'lat', 'lon', 'depth', 'category', 'type', 'confirm'],
+            steps: ['lat', 'lon', 'depth', 'category', 'type', 'name'],
             stepIndex: 0,
             tempWaypoint: {},
             categoryIndex: 0,
@@ -2625,6 +2707,7 @@
             handleSoftKey(key) {
                 const step = this.steps[this.stepIndex];
                 
+                // --- F5 = BACK ---
                 if (key === 'F5') {
                     if (this.stepIndex === 0) {
                         MFD.setPage(WaypointMenuPage);
@@ -2636,24 +2719,28 @@
                     return;
                 }
 
+                // --- CATEGORY SELECTION ---
                 if (step === 'category') {
-                    if (key === 'F2') {
-                        this.categoryIndex = (this.categoryIndex + 1) % this.categories.length;
+                    if (key === 'F2' || key === 'F8') {
+                        const direction = key === 'F2' ? 1 : -1;
+                        this.categoryIndex = (this.categoryIndex + direction + this.categories.length) % this.categories.length;
                         this.tempWaypoint.category = this.categories[this.categoryIndex];
-                        this.updateDisplay();
-                    } else if (key === 'F8') {
-                        this.categoryIndex = (this.categoryIndex - 1 + this.categories.length) % this.categories.length;
-                        this.tempWaypoint.category = this.categories[this.categoryIndex];
+
+                        // Reset type to first available in this new category
+                        const types = WaypointSystem.categories[this.tempWaypoint.category].types;
+                        this.tempWaypoint.type = types[0];
+
                         this.updateDisplay();
                     }
-                } else if (step === 'type') {
+                }
+
+                // --- TYPE SELECTION ---
+                else if (step === 'type') {
                     if (key === 'F2' || key === 'F8') {
                         const types = WaypointSystem.categories[this.tempWaypoint.category].types;
                         const currentIndex = types.indexOf(this.tempWaypoint.type);
                         const direction = key === 'F2' ? 1 : -1;
-                        let newIndex = currentIndex + direction;
-                        if (newIndex < 0) newIndex = types.length - 1;
-                        if (newIndex >= types.length) newIndex = 0;
+                        let newIndex = (currentIndex + direction + types.length) % types.length;
                         this.tempWaypoint.type = types[newIndex];
                         this.updateDisplay();
                     }
@@ -2662,15 +2749,16 @@
 
             handleInput(input) {
                 const step = this.steps[this.stepIndex];
-                
+                const trimmedInput = (input || '').trim();
+
                 switch(step) {
-                    case 'name':
-                        this.tempWaypoint.name = input.toUpperCase() || `WPT${WaypointSystem.nextId}`;
-                        this.nextStep();
-                        break;
-                        
-                    case 'lat':
-                        const lat = parseFloat(input);
+                    case 'lat': {
+                        const lat = trimmedInput === '' ? Ship.lat : parseFloat(trimmedInput);
+                        if (isNaN(lat)) {
+                            MFD.scrollDisplay('ERR: INVALID LAT');
+                            MFD.inputBuffer = '';
+                            break;
+                        }
                         const latValid = WaypointSystem.validateLatLon(lat, 0);
                         if (latValid.valid) {
                             this.tempWaypoint.lat = lat;
@@ -2680,9 +2768,15 @@
                             MFD.inputBuffer = '';
                         }
                         break;
-                        
-                    case 'lon':
-                        const lon = parseFloat(input);
+                    }
+
+                    case 'lon': {
+                        const lon = trimmedInput === '' ? Ship.lon : parseFloat(trimmedInput);
+                        if (isNaN(lon)) {
+                            MFD.scrollDisplay('ERR: INVALID LON');
+                            MFD.inputBuffer = '';
+                            break;
+                        }
                         const lonValid = WaypointSystem.validateLatLon(0, lon);
                         if (lonValid.valid) {
                             this.tempWaypoint.lon = lon;
@@ -2692,9 +2786,10 @@
                             MFD.inputBuffer = '';
                         }
                         break;
-                        
-                    case 'depth':
-                        const depth = parseFloat(input) || Ship.depth;
+                    }
+
+                    case 'depth': {
+                        const depth = trimmedInput === '' ? Ship.depth : parseFloat(trimmedInput);
                         if (!isNaN(depth) && depth >= 0 && depth <= CONFIG.DEPTH.MAX) {
                             this.tempWaypoint.depth = depth;
                             this.nextStep();
@@ -2703,34 +2798,50 @@
                             MFD.inputBuffer = '';
                         }
                         break;
-                        
+                    }
+
                     case 'category':
+                        this.tempWaypoint.category = trimmedInput.toUpperCase() || 'NAVIGATION';
                         this.nextStep();
                         break;
-                        
+
                     case 'type':
+                        this.tempWaypoint.type = trimmedInput.toUpperCase() || 'WAYPOINT';
                         this.nextStep();
                         break;
-                        
-                    case 'confirm':
-                        if (input.toUpperCase() === 'Y') {
-                            WaypointSystem.createWaypoint(
-                                this.tempWaypoint.name,
-                                this.tempWaypoint.lat,
-                                this.tempWaypoint.lon,
-                                this.tempWaypoint.depth,
-                                this.tempWaypoint.category,
-                                this.tempWaypoint.type
-                            );
-                            MFD.scrollDisplay(`${this.tempWaypoint.name} CREATED`);
-                            
-                            if (Ship.displayMode === 'nav') {
-                                NavFMC.update();
-                                NavDisplay.draw();
-                            }
+
+                    case 'name': {
+                        // Determine prefix based on category
+                        const prefixMap = {
+                            NAVIGATION: 'WPT',
+                            CONTROL: 'CTL',
+                            RESEARCH: 'RCH'
+                        };
+                        const prefix = prefixMap[this.tempWaypoint.category] || 'WPT';
+
+                        // Default name if blank input
+                        this.tempWaypoint.name = trimmedInput.toUpperCase() || `${prefix}${String(WaypointSystem.nextId).padStart(3, '0')}`;
+
+                        // Create the waypoint now that all data is entered
+                        const wp = WaypointSystem.createWaypoint(
+                            this.tempWaypoint.name,
+                            this.tempWaypoint.lat,
+                            this.tempWaypoint.lon,
+                            this.tempWaypoint.depth,
+                            this.tempWaypoint.category,
+                            this.tempWaypoint.type
+                        );
+
+                        MFD.scrollDisplay(`${wp.name} CREATED`);
+
+                        if (Ship.displayMode === 'nav') {
+                            NavFMC.update();
+                            NavigationDisplay.drawNavND();
                         }
+
                         MFD.setPage(WaypointMenuPage);
                         break;
+                    }
                 }
             },
 
@@ -2738,13 +2849,14 @@
                 if (this.stepIndex < this.steps.length - 1) {
                     this.stepIndex++;
                     MFD.inputBuffer = '';
-                    
-                    // Auto-advance through category and type if using defaults
+
+                    // If category or type steps are skipped later,
+                    // you can still auto-fill them here if desired.
                     const step = this.steps[this.stepIndex];
                     if (step === 'category') {
                         this.categoryIndex = this.categories.indexOf(this.tempWaypoint.category);
                     }
-                    
+
                     this.updateDisplay();
                 }
             },
@@ -2753,27 +2865,30 @@
                 const step = this.steps[this.stepIndex];
                 const prompts = {
                     name: 'NAME',
-                    lat: 'LAT',
-                    lon: 'LON',
+                    lat: 'LATITUDE',
+                    lon: 'LONGITUDE',
                     depth: 'DEPTH (m)',
                     category: 'CATEGORY',
-                    type: 'TYPE',
-                    confirm: 'CONFIRM? (Y/N)'
+                    type: 'TYPE'
                 };
                 
                 const values = {
                     name: this.tempWaypoint.name || '<NONE>',
-                    lat: this.tempWaypoint.lat.toFixed(4),
-                    lon: this.tempWaypoint.lon.toFixed(4),
-                    depth: `${this.tempWaypoint.depth}m`,
-                    category: this.tempWaypoint.category,
-                    type: this.tempWaypoint.type,
-                    confirm: `${this.tempWaypoint.name} OK?`
+                    lat: this.tempWaypoint.lat?.toFixed?.(4) ?? '<NONE>',
+                    lon: this.tempWaypoint.lon?.toFixed?.(4) ?? '<NONE>',
+                    depth: `${this.tempWaypoint.depth ?? '--'}m`,
+                    category: this.tempWaypoint.category || '<NONE>',
+                    type: this.tempWaypoint.type || '<NONE>'
                 };
                 
-                MFD.displayLines[0].textContent = prompts[step];
-                MFD.displayLines[1].textContent = values[step];
+                // Defensive fallback in case an unexpected step appears
+                const promptText = prompts[step] || '---';
+                const valueText = values[step] || '';
+                
+                MFD.displayLines[0].textContent = promptText;
+                MFD.displayLines[1].textContent = valueText;
                 MFD.displayLines[2].textContent = MFD.inputBuffer ? `> ${MFD.inputBuffer}` : '';
+                
                 this.updateSoftKeys();
             },
 
@@ -2797,7 +2912,7 @@
             }
         };
 
-        // DELETE WAYPOINT PAGE
+        // DELETE WAYPOINT SUB-PAGE
         const DeleteWaypointPage = {
             enter() {
                 if (WaypointSystem.waypoints.length === 0) {
@@ -2865,7 +2980,7 @@
             exit() {}
         };
 
-        // DIRECT TO PAGE
+        // DIRECT TO SUB-PAGE
         const DirectToPage = {
             enter() {
                 if (WaypointSystem.waypoints.length === 0) {
@@ -2930,9 +3045,6 @@
             exit() {}
         };
 
-        // ========================================
-        // MISSION MFD PAGES
-        // ========================================
 
         // MISSION MAIN PAGE
         const MissionMainPage = {
@@ -2958,12 +3070,12 @@
                             MFD.setPage(MissionLogPage);
                         }
                         break;
-                    case 'F5': MFD.setPage(HelmMainPage); break;
+                    case 'F5': MFD.setPage(CommMainPage); break;
                 }
             },
 
             updateDisplay() {
-                MFD.displayLines[0].textContent = 'MISSION CONTROL';
+                MFD.displayLines[0].textContent = 'TASK LIST';
                 
                 if (MissionSystem.activeMission) {
                     MFD.displayLines[1].textContent = `ACTIVE: ${MissionSystem.activeMission.name}`;
@@ -2982,14 +3094,14 @@
                 MFD.setSoftKeyLabel(1, 'NEW');
                 MFD.setSoftKeyLabel(2, 'STAT');
                 MFD.setSoftKeyLabel(3, 'LOG');
-                MFD.setSoftKeyLabel(5, 'HELM');
+                MFD.setSoftKeyLabel(5, 'COMM');
                 MFD.hideSoftKeys([4, 6, 7, 8, 9]);
             },
 
             exit() {}
         };
 
-        // MISSION SELECT PAGE
+        // TASK SELECT SUB-PAGE
         const MissionSelectPage = {
             enter() {
                 MFD.hideKeypads();
@@ -3014,8 +3126,8 @@
             },
 
             updateDisplay() {
-                MFD.displayLines[0].textContent = 'AVAILABLE MISSIONS';
-                MFD.displayLines[1].textContent = `${MissionSystem.availableMissions.length} MISSIONS`;
+                MFD.displayLines[0].textContent = 'AVAILABLE TASKS';
+                MFD.displayLines[1].textContent = `${MissionSystem.availableMissions.length} TASKS`;
                 MFD.displayLines[2].textContent = 'SELECT TO VIEW';
                 this.updateSoftKeys();
             },
@@ -3041,7 +3153,7 @@
             exit() {}
         };
 
-        // MISSION BRIEFING PAGE
+        // BRIEFING SUB-PAGE
         const MissionBriefingPage = {
             selectedMission: null,
             
@@ -3059,7 +3171,7 @@
                     case 'F2':
                         if (this.selectedMission && !MissionSystem.activeMission) {
                             MissionSystem.startMission(this.selectedMission.id);
-                            MFD.scrollDisplay('MISSION STARTED');
+                            MFD.scrollDisplay('TASK STARTED');
                             MFD.setPage(MissionMainPage);
                         }
                         break;
@@ -3071,7 +3183,7 @@
 
             updateDisplay() {
                 if (!this.selectedMission) {
-                    MFD.displayLines[0].textContent = 'NO MISSION';
+                    MFD.displayLines[0].textContent = 'NO TASK SELECTED';
                     MFD.displayLines[1].textContent = '';
                     MFD.displayLines[2].textContent = '';
                     return;
@@ -3099,7 +3211,7 @@
             exit() {}
         };
 
-        // MISSION STATUS PAGE
+        // TASK STATUS SUB-PAGE
         const MissionStatusPage = {
             enter() {
                 MFD.hideKeypads();
@@ -3114,7 +3226,7 @@
 
             updateDisplay() {
                 if (!MissionSystem.activeMission) {
-                    MFD.displayLines[0].textContent = 'NO ACTIVE MISSION';
+                    MFD.displayLines[0].textContent = 'NO ACTIVE TASKS';
                     MFD.displayLines[1].textContent = '';
                     MFD.displayLines[2].textContent = '';
                     return;
@@ -3147,7 +3259,7 @@
             exit() {}
         };
 
-        // MISSION LOG PAGE
+        // TASK LOG SUB-PAGE
         const MissionLogPage = {
             currentPage: 0,
             logsPerPage: 3,
@@ -3179,7 +3291,7 @@
             },
 
             updateDisplay() {
-                MFD.displayLines[0].textContent = 'MISSION LOG';
+                MFD.displayLines[0].textContent = 'CAPTAINS LOG';
                 
                 const startIdx = this.currentPage * this.logsPerPage;
                 const logs = MissionSystem.missionLog.slice(startIdx, startIdx + this.logsPerPage);
@@ -3220,7 +3332,7 @@
                 // Display mode buttons
                 document.getElementById('btn-external').onclick = () => {
                     Ship.setDisplayMode('external');
-                    MFD.setPage(HelmMainPage);
+                    MFD.setPage(ExternalMainPage);
                     Display.updateAll();
                 };
                 
@@ -3238,19 +3350,19 @@
                 
                 document.getElementById('btn-comms').onclick = () => {
                     Ship.setDisplayMode('comms');
-                    MFD.setPage(HelmMainPage);
+                    MFD.setPage(CommMainPage);
                     Display.updateAll();
                 };
 
                 document.getElementById('btn-sensors').onclick = () => {
                     Ship.setDisplayMode('sensors');
-                    MFD.setPage(HelmMainPage);
+                    MFD.setPage(SensorsMainPage);
                     Display.updateAll();
                 };
 
                 document.getElementById('btn-engineering').onclick = () => {
                     Ship.setDisplayMode('engineering');
-                    MFD.setPage(HelmMainPage);
+                    MFD.setPage(EngineeringMainPage);
                     Display.updateAll();
                 };
                 
