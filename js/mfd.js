@@ -1,8 +1,11 @@
 // js/mfd.js
-import { Ship, WaypointSystem, OperationsSystem } from './models.js';
+import { Ship, WaypointSystem } from './models.js';
 import { Display } from './views.js';
-import { CONFIG, Utils } from './constants.js';
+import { CONFIG } from './constants.js';
 
+// ======================================================
+// MULTI-FUNCTION DISPLAY CONTROLLER
+// ======================================================
 export const MFD = {
   currentPage: null,
   inputBuffer: '',
@@ -15,13 +18,12 @@ export const MFD = {
       document.getElementById('mfd-line3')
     ];
 
-    // Handle all MFD panel buttons (F keys and keypad)
     document.querySelectorAll('#mfd-panel button').forEach(btn => {
-      const identity = btn.dataset.key || btn.textContent.trim();
-      btn.onclick = () => this.handleKeyPress(identity);
+      const key = btn.dataset.key || btn.textContent.trim();
+      btn.onclick = () => this.handleKeyPress(key);
     });
 
-    this.setPage(HelmMainPage);
+    this.setPage(HelmPage);
   },
 
   setPage(page) {
@@ -33,41 +35,33 @@ export const MFD = {
 
   handleKeyPress(key) {
     if (key.startsWith('F')) {
-      if (this.currentPage?.handleSoftKey) this.currentPage.handleSoftKey(key);
-    } else if (/^[A-Z0-9]$/i.test(key)) {
+      this.currentPage?.handleSoftKey?.(key);
+      return;
+    }
+
+    if (/^[A-Z0-9]$/i.test(key)) {
       this.inputBuffer += key;
-      this.currentPage?.updateDisplay?.();
-    } else if (key === 'ENT') {
-      this.currentPage?.handleInput?.(this.inputBuffer);
-    } else if (key === 'CLR') {
-      this.inputBuffer = '';
-      this.currentPage?.updateDisplay?.();
-    } else if (key === 'SPC') {
-      this.inputBuffer += ' ';
-      this.currentPage?.updateDisplay?.();
-    } else if (key === 'BCK') {
-      this.inputBuffer = this.inputBuffer.slice(0, -1);
-      this.currentPage?.updateDisplay?.();
-    } else if (key === '.') {
-      this.inputBuffer += '.';
-      this.currentPage?.updateDisplay?.();
-    } else if (key === '+/-') {
+    } else if (key === 'SPC') this.inputBuffer += ' ';
+    else if (key === 'BCK') this.inputBuffer = this.inputBuffer.slice(0, -1);
+    else if (key === 'CLR') this.inputBuffer = '';
+    else if (key === '.') this.inputBuffer += '.';
+    else if (key === '+/-')
       this.inputBuffer = this.inputBuffer.startsWith('-')
         ? this.inputBuffer.slice(1)
         : '-' + this.inputBuffer;
-      this.currentPage?.updateDisplay?.();
-    }
+    else if (key === 'ENT') this.currentPage?.handleInput?.(this.inputBuffer);
+
+    this.currentPage?.updateDisplay?.();
   },
 
-  // Soft key utilities
   setSoftKeyLabel(num, text) {
     const key = document.querySelector(`#mfd-panel button[data-key="F${num}"]`);
     if (key) key.textContent = text;
   },
 
   hideSoftKeys(list) {
-    list.forEach(num => {
-      const key = document.querySelector(`#mfd-panel button[data-key="F${num}"]`);
+    list.forEach(n => {
+      const key = document.querySelector(`#mfd-panel button[data-key="F${n}"]`);
       if (key) key.style.visibility = 'hidden';
     });
   },
@@ -99,11 +93,12 @@ export const MFD = {
   }
 };
 
-// ----------------------
-// MFD PAGE DEFINITIONS
-// ----------------------
+// ======================================================
+// PAGE DEFINITIONS
+// ======================================================
 
-export const HelmMainPage = {
+// ---------- HELM ----------
+export const HelmPage = {
   enter() { MFD.hideKeypads(); this.updateDisplay(); },
   handleSoftKey(key) {
     switch (key) {
@@ -111,31 +106,34 @@ export const HelmMainPage = {
       case 'F5': MFD.setPage(HeadingPage); break;
       case 'F6': MFD.setPage(DepthPage); break;
       case 'F7': MFD.setPage(RangePage); break;
+      case 'F8': MFD.setPage(NavPage); break;
     }
   },
   updateDisplay() {
     MFD.displayLines[0].textContent = 'HELM';
-    MFD.displayLines[1].textContent = Ship.getTime?.('utc') ?? '';
-    MFD.displayLines[2].textContent = Ship.formatPosition?.() ?? '';
+    MFD.displayLines[1].textContent = Ship.getTime('utc');
+    MFD.displayLines[2].textContent = Ship.formatPosition();
     this.updateSoftKeys();
   },
   updateSoftKeys() {
     MFD.showAllSoftKeys();
-    MFD.setSoftKeyLabel(4, 'SPEED');
-    MFD.setSoftKeyLabel(5, 'HEADING');
-    MFD.setSoftKeyLabel(6, 'DEPTH');
-    MFD.setSoftKeyLabel(7, 'RANGE');
-    MFD.hideSoftKeys([1, 2, 3, 8, 9]);
+    MFD.setSoftKeyLabel(4, 'SPD');
+    MFD.setSoftKeyLabel(5, 'HDG');
+    MFD.setSoftKeyLabel(6, 'DEP');
+    MFD.setSoftKeyLabel(7, 'RNG');
+    MFD.setSoftKeyLabel(8, 'NAV');
+    MFD.hideSoftKeys([1, 2, 3, 9]);
   },
   exit() {}
 };
 
+// ---------- SPEED ----------
 export const SpeedPage = {
   enter() { MFD.showKeypads(); this.updateDisplay(); },
   handleSoftKey(key) {
     switch (key) {
       case 'F2': Ship.adjustSpeed(5); break;
-      case 'F5': MFD.setPage(HelmMainPage); break;
+      case 'F5': MFD.setPage(HelmPage); break;
       case 'F8': Ship.adjustSpeed(-5); break;
     }
     Display.updateAll();
@@ -146,9 +144,7 @@ export const SpeedPage = {
     if (!isNaN(v) && v >= CONFIG.SPEED.MIN && v <= CONFIG.SPEED.MAX) {
       Ship.targetSpeed = v;
       MFD.scrollDisplay(`SPD SET ${v}`);
-    } else {
-      MFD.scrollDisplay(`ERR: ${CONFIG.SPEED.MIN}-${CONFIG.SPEED.MAX}`);
-    }
+    } else MFD.scrollDisplay(`ERR ${CONFIG.SPEED.MIN}-${CONFIG.SPEED.MAX}`);
     MFD.inputBuffer = '';
     this.updateDisplay();
   },
@@ -161,19 +157,20 @@ export const SpeedPage = {
   updateSoftKeys() {
     MFD.showAllSoftKeys();
     MFD.setSoftKeyLabel(2, '↑');
-    MFD.setSoftKeyLabel(5, 'SPEED');
+    MFD.setSoftKeyLabel(5, 'SPD');
     MFD.setSoftKeyLabel(8, '↓');
     MFD.hideSoftKeys([1, 3, 4, 6, 7, 9]);
   },
   exit() { MFD.hideKeypads(); }
 };
 
+// ---------- HEADING ----------
 export const HeadingPage = {
   enter() { MFD.showKeypads(); this.updateDisplay(); },
   handleSoftKey(key) {
     switch (key) {
       case 'F4': Ship.adjustHeading(-10); break;
-      case 'F5': MFD.setPage(HelmMainPage); break;
+      case 'F5': MFD.setPage(HelmPage); break;
       case 'F6': Ship.adjustHeading(10); break;
     }
     Display.updateAll();
@@ -182,9 +179,9 @@ export const HeadingPage = {
   handleInput(input) {
     const v = parseFloat(input);
     if (!isNaN(v) && v >= 0 && v <= 360) {
-      Ship.targetHeading = Utils.normalizeHeading(v);
+      Ship.targetHeading = v;
       MFD.scrollDisplay(`HDG ${v}°`);
-    } else MFD.scrollDisplay('ERR:0-360');
+    } else MFD.scrollDisplay('ERR 0–360');
     MFD.inputBuffer = '';
     this.updateDisplay();
   },
@@ -197,19 +194,20 @@ export const HeadingPage = {
   updateSoftKeys() {
     MFD.showAllSoftKeys();
     MFD.setSoftKeyLabel(4, '←');
-    MFD.setSoftKeyLabel(5, 'HEADING');
+    MFD.setSoftKeyLabel(5, 'HDG');
     MFD.setSoftKeyLabel(6, '→');
     MFD.hideSoftKeys([1, 2, 3, 7, 8, 9]);
   },
   exit() { MFD.hideKeypads(); }
 };
 
+// ---------- DEPTH ----------
 export const DepthPage = {
   enter() { MFD.showKeypads(); this.updateDisplay(); },
   handleSoftKey(key) {
     switch (key) {
       case 'F2': Ship.adjustDepth(-100); break;
-      case 'F5': MFD.setPage(HelmMainPage); break;
+      case 'F5': MFD.setPage(HelmPage); break;
       case 'F8': Ship.adjustDepth(100); break;
     }
     Display.updateAll();
@@ -220,7 +218,7 @@ export const DepthPage = {
     if (!isNaN(v) && v >= CONFIG.DEPTH.MIN && v <= CONFIG.DEPTH.MAX) {
       Ship.targetDepth = v;
       MFD.scrollDisplay(`DEP ${v}m`);
-    } else MFD.scrollDisplay(`ERR:${CONFIG.DEPTH.MIN}-${CONFIG.DEPTH.MAX}`);
+    } else MFD.scrollDisplay(`ERR ${CONFIG.DEPTH.MIN}-${CONFIG.DEPTH.MAX}`);
     MFD.inputBuffer = '';
     this.updateDisplay();
   },
@@ -233,20 +231,21 @@ export const DepthPage = {
   updateSoftKeys() {
     MFD.showAllSoftKeys();
     MFD.setSoftKeyLabel(2, '↑');
-    MFD.setSoftKeyLabel(5, 'DEPTH');
+    MFD.setSoftKeyLabel(5, 'DEP');
     MFD.setSoftKeyLabel(8, '↓');
     MFD.hideSoftKeys([1, 3, 4, 6, 7, 9]);
   },
   exit() { MFD.hideKeypads(); }
 };
 
+// ---------- RANGE ----------
 export const RangePage = {
   enter() { MFD.hideKeypads(); this.updateDisplay(); },
   handleSoftKey(key) {
     switch (key) {
-      case 'F2': Ship.increaseNDRange?.(); break;
-      case 'F5': MFD.setPage(HelmMainPage); break;
-      case 'F8': Ship.decreaseNDRange?.(); break;
+      case 'F2': Ship.increaseNDRange(); break;
+      case 'F5': MFD.setPage(HelmPage); break;
+      case 'F8': Ship.decreaseNDRange(); break;
     }
     Display.updateAll();
     this.updateDisplay();
@@ -260,9 +259,85 @@ export const RangePage = {
   updateSoftKeys() {
     MFD.showAllSoftKeys();
     MFD.setSoftKeyLabel(2, '↑');
-    MFD.setSoftKeyLabel(5, 'RANGE');
+    MFD.setSoftKeyLabel(5, 'RNG');
     MFD.setSoftKeyLabel(8, '↓');
     MFD.hideSoftKeys([1, 3, 4, 6, 7, 9]);
   },
   exit() {}
+};
+
+// ---------- NAVIGATION ----------
+export const NavPage = {
+  enter() { MFD.hideKeypads(); this.updateDisplay(); },
+  handleSoftKey(key) {
+    switch (key) {
+      case 'F4': MFD.setPage(WptPage); break;
+      case 'F5': MFD.setPage(HelmPage); break;
+    }
+  },
+  updateDisplay() {
+    MFD.displayLines[0].textContent = 'NAVIGATION';
+    MFD.displayLines[1].textContent = `${WaypointSystem.waypoints.length} WAYPOINTS`;
+    MFD.displayLines[2].textContent = 'F4: ADD WPT';
+    this.updateSoftKeys();
+  },
+  updateSoftKeys() {
+    MFD.showAllSoftKeys();
+    MFD.setSoftKeyLabel(4, 'WPT');
+    MFD.setSoftKeyLabel(5, 'BACK');
+    MFD.hideSoftKeys([1, 2, 3, 6, 7, 8, 9]);
+  },
+  exit() {}
+};
+
+// ---------- WAYPOINT ----------
+export const WptPage = {
+  enter() {
+    this.clickMode = true;
+    MFD.showKeypads();
+    MFD.scrollDisplay('CLICK ND TO ADD WAYPOINT');
+    this.updateDisplay();
+  },
+  handleSoftKey(key) {
+    if (key === 'F5') MFD.setPage(NavPage);
+  },
+  handleInput(input) {
+    // Optional manual entry mode (not used in original)
+    MFD.scrollDisplay(`INPUT IGNORED: CLICK ND`);
+  },
+  updateDisplay() {
+    MFD.displayLines[0].textContent = 'WAYPOINT MODE';
+    MFD.displayLines[1].textContent = `${WaypointSystem.waypoints.length} WPT`;
+    MFD.displayLines[2].textContent = MFD.inputBuffer ? `> ${MFD.inputBuffer}` : '> CLICK ND';
+    this.updateSoftKeys();
+  },
+  updateSoftKeys() {
+    MFD.showAllSoftKeys();
+    MFD.setSoftKeyLabel(5, 'BACK');
+    MFD.hideSoftKeys([1, 2, 3, 4, 6, 7, 8, 9]);
+  },
+  exit() {
+    this.clickMode = false;
+    MFD.hideKeypads();
+  }
+};
+
+// ---------- COMMS ----------
+export const CommsPage = {
+  enter() { MFD.hideKeypads(); this.updateDisplay(); },
+  handleSoftKey(key) {
+    if (key === 'F5') MFD.setPage(HelmPage);
+  },
+  updateDisplay() {
+    MFD.displayLines[0].textContent = 'COMMS';
+    MFD.displayLines[1].textContent = 'Signal ONLINE';
+    MFD.displayLines[2].textContent = 'F5: BACK';
+    this.updateSoftKeys();
+  },
+  updateSoftKeys() {
+    MFD.showAllSoftKeys();
+    MFD.setSoftKeyLabel(5, 'BACK');
+    MFD.hideSoftKeys([1, 2, 3, 4, 6, 7, 8, 9]);
+  },
+  exit() { MFD.hideKeypads(); }
 };

@@ -3,12 +3,13 @@ import { COLORS } from './constants.js';
 import { Ship, WaypointSystem } from './models.js';
 import { Utils } from './constants.js';
 
-// ----------------------------
+// ======================================================
 // DISPLAY MANAGER
-// ----------------------------
+// ======================================================
 export const Display = {
   screen: null,
   screenContent: null,
+
   init() {
     this.screen = document.getElementById('main-screen');
     this.screenContent = document.getElementById('main-screen-content');
@@ -16,6 +17,7 @@ export const Display = {
 
   updateAll() {
     this.updateScreen();
+    this.updateButtons();
   },
 
   updateScreen() {
@@ -26,8 +28,25 @@ export const Display = {
         ? '#1a3a52'
         : COLORS.screenBg;
 
-    const renderMethod = this[`render${Ship.displayMode.charAt(0).toUpperCase() + Ship.displayMode.slice(1)}`];
-    if (renderMethod) renderMethod.call(this);
+    const methodName = `render${Ship.displayMode.charAt(0).toUpperCase() + Ship.displayMode.slice(1)}`;
+    const method = this[methodName];
+    if (method) method.call(this);
+  },
+
+  updateButtons() {
+    document.querySelectorAll('#display-selector button').forEach(b => b.classList.remove('active'));
+    const activeBtn = document.getElementById(`btn-${Ship.displayMode}`);
+    if (activeBtn) activeBtn.classList.add('active');
+  },
+
+  // ========== VIEW RENDERING METHODS ==========
+
+  renderExternal() {
+    this.screenContent.innerHTML = `
+      <div class="screen-content">
+        <p class="screen-title">EXTERNAL VIEW</p>
+        <p>Ocean conditions: Normal</p>
+      </div>`;
   },
 
   renderHelm() {
@@ -52,20 +71,35 @@ export const Display = {
 
   renderNav() {
     this.screenContent.innerHTML = `
-      <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;">
-        <canvas id="canvas-nav-nd" width="500" height="500"></canvas>
+      <div style="display:flex;gap:10px;height:100%;">
+        <div style="width:30%;background-color:${COLORS.screenBg};border:2px solid ${COLORS.primaryCyan};padding:10px;">
+          <div id="fmc-content" style="font-family:'Courier New',monospace;font-size:12px;color:${COLORS.primaryCyan};line-height:1.4;overflow-y:auto;"></div>
+        </div>
+        <div style="flex:1;display:flex;justify-content:center;align-items:center;">
+          <canvas id="canvas-nav-nd" width="500" height="500"></canvas>
+        </div>
       </div>
     `;
     NavigationDisplay.drawNavND();
   },
 
-  renderExternal() {
+  renderComms() {
     this.screenContent.innerHTML = `
       <div class="screen-content">
-        <p class="screen-title">EXTERNAL VIEW</p>
-        <p>Ocean conditions: Normal</p>
-      </div>
-    `;
+        <h3 class="screen-subtitle">COMMUNICATIONS</h3>
+        <p>Signal Strength: ${Ship.radio ? 'ONLINE' : 'OFFLINE'}</p>
+        <p>Encryption: AES-2048</p>
+        <p>Satellites in Range: ${Math.floor(Math.random() * 8) + 3}</p>
+      </div>`;
+  },
+
+  renderSensors() {
+    this.screenContent.innerHTML = `
+      <div class="screen-content">
+        <h3 class="screen-subtitle">SENSORS</h3>
+        <p>Sonar: ${Ship.sonar ? 'SCANNING' : 'STANDBY'}</p>
+        <p>[Detailed sensor systems – To be implemented]</p>
+      </div>`;
   },
 
   renderEngineering() {
@@ -75,14 +109,13 @@ export const Display = {
         <p>Hull Integrity: ${Ship.hullIntegrity}%</p>
         <p>Power Systems: ${Ship.power ? 'NOMINAL' : 'OFFLINE'}</p>
         <p>Life Support: ${Ship.lifeSupport ? 'OPTIMAL' : 'CRITICAL'}</p>
-      </div>
-    `;
+      </div>`;
   }
 };
 
-// ----------------------------
+// ======================================================
 // HELM INSTRUMENTS
-// ----------------------------
+// ======================================================
 export const Instruments = {
   init() {
     this.speedCtx = document.getElementById('canvas-speed')?.getContext('2d');
@@ -100,22 +133,9 @@ export const Instruments = {
     NavigationDisplay.drawHelmND();
   },
 
-  drawSpeedTape() {
-    const ctx = this.speedCtx;
-    if (!ctx) return;
-    this.drawTape(ctx, Ship.speed, Ship.targetSpeed, 30, 5, 6, false, 'kts');
-  },
-
-  drawDepthTape() {
-    const ctx = this.depthCtx;
-    if (!ctx) return;
-    this.drawTape(ctx, Ship.depth, Ship.targetDepth, 500, 100, 0.3, true, 'm');
-  },
-
   drawTape(ctx, value, target, range, step, pixelsPerUnit, reverse, unit) {
-    const w = ctx.canvas.width;
-    const h = ctx.canvas.height;
-    const cy = h / 2;
+    if (!ctx) return;
+    const w = ctx.canvas.width, h = ctx.canvas.height, cy = h / 2;
     ctx.fillStyle = COLORS.screenBg;
     ctx.fillRect(0, 0, w, h);
     ctx.strokeStyle = COLORS.primaryCyan;
@@ -136,7 +156,6 @@ export const Instruments = {
       }
     }
 
-    // Target bug
     const bugY = cy + (target - value) * pixelsPerUnit * (reverse ? 1 : -1);
     ctx.fillStyle = COLORS.primaryOrange;
     ctx.beginPath();
@@ -145,47 +164,49 @@ export const Instruments = {
     ctx.lineTo(15, bugY + 5);
     ctx.fill();
 
-    // Center box
     ctx.fillStyle = COLORS.secondaryBg;
     ctx.fillRect(0, cy - 18, w, 36);
     ctx.strokeStyle = COLORS.primaryGreen;
     ctx.strokeRect(0, cy - 18, w, 36);
 
-    // Current value
     ctx.fillStyle = COLORS.primaryGreen;
     ctx.font = 'bold 18px Courier New';
     ctx.textAlign = 'center';
     ctx.fillText(value.toFixed(0) + unit, w / 2, cy + 6);
   },
 
+  drawSpeedTape() {
+    this.drawTape(this.speedCtx, Ship.speed, Ship.targetSpeed, 30, 5, 6, false, 'kts');
+  },
+
+  drawDepthTape() {
+    this.drawTape(this.depthCtx, Ship.depth, Ship.targetDepth, 500, 100, 0.3, true, 'm');
+  },
+
   drawHeadingTape() {
     const ctx = this.headingCtx;
     if (!ctx) return;
-    const canvas = ctx.canvas;
-    const w = canvas.width, h = canvas.height, centerX = w / 2;
-
+    const w = ctx.canvas.width, h = ctx.canvas.height, cx = w / 2;
     ctx.clearRect(0, 0, w, h);
     ctx.fillStyle = COLORS.screenBg;
     ctx.fillRect(0, 0, w, h);
-
     ctx.strokeStyle = COLORS.primaryCyan;
     ctx.fillStyle = COLORS.primaryCyan;
     ctx.font = '14px Courier New';
     ctx.textAlign = 'center';
-    ctx.lineWidth = 1;
 
-    const pixelsPerDegree = 3;
+    const pixelsPerDeg = 3;
     const start = Math.floor((Ship.heading - 60) / 5) * 5;
     const end = Math.ceil((Ship.heading + 60) / 5) * 5;
     const cardinals = { 0: 'N', 90: 'E', 180: 'S', 270: 'W' };
 
     for (let deg = start; deg <= end; deg += 5) {
       const displayHeading = Utils.normalizeHeading(deg);
-      const x = centerX + (deg - Ship.heading) * pixelsPerDegree;
+      const x = cx + (deg - Ship.heading) * pixelsPerDeg;
       if (x > 10 && x < w - 10) {
-        const tickHeight = (displayHeading % 10 === 0) ? 20 : 10;
+        const tick = displayHeading % 10 === 0 ? 20 : 10;
         ctx.beginPath();
-        ctx.moveTo(x, h - tickHeight);
+        ctx.moveTo(x, h - tick);
         ctx.lineTo(x, h);
         ctx.stroke();
         if (displayHeading % 10 === 0) ctx.fillText(displayHeading, x, h - 25);
@@ -193,200 +214,251 @@ export const Instruments = {
       }
     }
 
-    if (Ship.targetHeading !== null) {
-      const headingDiff = Utils.shortestAngle(Ship.heading, Ship.targetHeading);
-      const bugX = centerX + headingDiff * pixelsPerDegree;
-      if (bugX > 0 && bugX < w) {
-        ctx.strokeStyle = COLORS.primaryOrange;
-        ctx.fillStyle = COLORS.primaryOrange;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(bugX, h - 5);
-        ctx.lineTo(bugX - 5, h - 15);
-        ctx.lineTo(bugX + 5, h - 15);
-        ctx.closePath();
-        ctx.fill();
-        ctx.font = '10px Courier New';
-        ctx.fillText(Ship.targetHeading, bugX, h - 18);
-      }
+    if (Ship.targetHeading != null) {
+      const diff = Utils.shortestAngle(Ship.heading, Ship.targetHeading);
+      const bugX = cx + diff * pixelsPerDeg;
+      ctx.strokeStyle = COLORS.primaryOrange;
+      ctx.fillStyle = COLORS.primaryOrange;
+      ctx.beginPath();
+      ctx.moveTo(bugX, h - 5);
+      ctx.lineTo(bugX - 5, h - 15);
+      ctx.lineTo(bugX + 5, h - 15);
+      ctx.closePath();
+      ctx.fill();
     }
 
     ctx.fillStyle = COLORS.secondaryBg;
-    ctx.fillRect(centerX - 30, 5, 60, 30);
+    ctx.fillRect(cx - 30, 5, 60, 30);
     ctx.strokeStyle = COLORS.primaryGreen;
-    ctx.lineWidth = 2;
-    ctx.strokeRect(centerX - 30, 5, 60, 30);
-
+    ctx.strokeRect(cx - 30, 5, 60, 30);
     ctx.fillStyle = COLORS.primaryGreen;
     ctx.font = 'bold 18px Courier New';
-    ctx.fillText(Ship.heading, centerX, 26);
-
-    ctx.beginPath();
-    ctx.moveTo(centerX, 35);
-    ctx.lineTo(centerX - 5, 42);
-    ctx.moveTo(centerX, 35);
-    ctx.lineTo(centerX + 5, 42);
-    ctx.stroke();
+    ctx.fillText(Ship.heading, cx, 26);
   },
 
-  drawHorizon() {
+    drawHorizon() {
     const ctx = this.horizonCtx;
     if (!ctx) return;
-    const w = ctx.canvas.width;
-    const h = ctx.canvas.height;
-    const cx = w / 2;
-    const cy = h / 2;
-    const pitch = Math.sin(Date.now() / 1500) * 15;
+    const w = ctx.canvas.width, h = ctx.canvas.height;
+    const cx = w / 2, cy = h / 2;
+
+    // Get realistic ship motion
+    const pitch = Ship.pitch || 0; // degrees nose up/down
+    const roll = Ship.roll || 0;   // degrees left/right bank
+
+    // Scale pitch into pixels (e.g., 2 px per degree)
+    const pitchOffset = pitch * 2;
 
     ctx.clearRect(0, 0, w, h);
-    ctx.fillStyle = COLORS.horizonSky;
-    ctx.fillRect(0, 0, w, cy + pitch);
-    ctx.fillStyle = COLORS.horizonWater;
-    ctx.fillRect(0, cy + pitch, w, h);
+
+    // Save state and transform to simulate roll
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate((roll * Math.PI) / 180);
+
+    // Draw sky and water layers relative to pitch, correctly aligned
+    // Gradient for sky
+    const skyGrad = ctx.createLinearGradient(0, -h, 0, pitchOffset);
+    skyGrad.addColorStop(0, '#004a99');
+    skyGrad.addColorStop(1, COLORS.horizonSky);
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(-w, -h, w * 2, pitchOffset + h);
+
+    // Gradient for water
+    const seaGrad = ctx.createLinearGradient(0, pitchOffset, 0, h);
+    seaGrad.addColorStop(0, COLORS.horizonWater);
+    seaGrad.addColorStop(1, '#2b1a0f');
+    ctx.fillStyle = seaGrad;
+    ctx.fillRect(-w, pitchOffset, w * 2, h - pitchOffset);
+
+    // Draw horizon line
     ctx.strokeStyle = COLORS.primaryCyan;
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(0, cy + pitch);
-    ctx.lineTo(w, cy + pitch);
+    ctx.moveTo(-w, pitchOffset);
+    ctx.lineTo(w, pitchOffset);
     ctx.stroke();
 
+    // Draw pitch ladder every 10 degrees
+    ctx.strokeStyle = COLORS.primaryGreen;
     ctx.fillStyle = COLORS.primaryGreen;
-    ctx.fillRect(cx - 50, cy - 2, 100, 4);
-  }
+    ctx.font = '12px Courier New';
+    ctx.textAlign = 'center';
+    for (let i = -30; i <= 30; i += 10) {
+        if (i === 0) continue;
+        const y = pitchOffset - i * 4;
+        ctx.beginPath();
+        ctx.moveTo(-25, y);
+        ctx.lineTo(25, y);
+        ctx.stroke();
+        ctx.fillText(`${i > 0 ? '+' : ''}${i}°`, 0, y - 5);
+    }
+
+    ctx.restore();
+
+    // Fixed reticle (never rotates)
+    ctx.strokeStyle = COLORS.primaryGreen;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 6, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(cx - 25, cy);
+    ctx.lineTo(cx - 8, cy);
+    ctx.moveTo(cx + 8, cy);
+    ctx.lineTo(cx + 25, cy);
+    ctx.stroke();
+    }
 };
 
+// ======================================================
+// NAVIGATION DISPLAY (FULLY RESTORED)
+// ======================================================
 export const NavigationDisplay = {
   drawHelmND() {
-    this.draw('canvas-nd', {
-      showLabels: true,
-      ownshipSize: 'normal',
-      enableClick: true,
-      headingBoxY: 25,
-      padding: 20
-    });
+    this.draw('canvas-nd', { showLabels: true, enableClick: false, headingBoxY: 25, padding: 20 });
   },
 
   drawNavND() {
-    this.draw('canvas-nav-nd', {
-      showLabels: true,
-      ownshipSize: 'large',
-      enableClick: true,
-      headingBoxY: 30,
-      padding: 30
-    });
+    this.draw('canvas-nav-nd', { showLabels: true, enableClick: true, headingBoxY: 30, padding: 30 });
   },
 
   draw(canvasId, options = {}) {
     const canvas = document.getElementById(canvasId);
     if (!canvas) return;
-
     const ctx = canvas.getContext('2d');
     const w = canvas.width, h = canvas.height;
-    const centerX = w / 2, centerY = h / 2;
+    const cx = w / 2, cy = h / 2;
     const radius = Math.min(w, h) / 2 - (options.padding || 20);
 
-    // Clear
     ctx.clearRect(0, 0, w, h);
     ctx.fillStyle = COLORS.screenBg;
     ctx.fillRect(0, 0, w, h);
 
-    // Rotating compass rose (rotates opposite ship heading)
+    // Compass rose (track-up, rotates with heading)
     ctx.save();
-    ctx.translate(centerX, centerY);
+    ctx.translate(cx, cy);
     ctx.rotate(-(Ship.heading + 90) * Math.PI / 180);
     this.drawCompassRose(ctx, radius);
     ctx.restore();
 
-    // Static overlays
-    this.drawRangeRings(ctx, centerX, centerY, radius, Ship.ndRange);
-    this.drawWaypoints(ctx, centerX, centerY, radius, Ship.ndRange, Ship.heading, options.showLabels || false);
-    this.drawOwnship(ctx, centerX, centerY, options.ownshipSize || 'normal'); // white hollow triangle
-    this.drawHeadingBox(ctx, centerX, centerY, Ship.heading, options.headingBoxY || 25);
-
-    // Info overlays
+    this.drawRangeRings(ctx, cx, cy, radius, Ship.ndRange);
+    this.drawWaypoints(ctx, cx, cy, radius, Ship.ndRange, Ship.heading, options.showLabels);
+    this.drawOwnship(ctx, cx, cy);
+    this.drawHeadingBox(ctx, cx, cy, Ship.heading, options.headingBoxY);
     this.drawRangeIndicator(ctx, w, h);
-    this.drawPositionInfo?.(ctx, w, h);
+    this.drawPositionInfo(ctx, w, h);
 
-    // Optional click handler
     if (options.enableClick) {
-      canvas.onclick = (e) => this.handleClick?.(e, canvas);
+      canvas.onclick = e => this.handleClick(e, canvas, cx, cy, radius);
     }
   },
 
-  // ==== PRIMITIVES FROM ORIGINAL ====
+    handleClick(e, canvas, cx, cy, r) {
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left - cx;
+    const y = e.clientY - rect.top - cy;
 
-  drawCompassRose(ctx, radius) {
+    // Convert canvas click to range and bearing
+    const angle = Math.atan2(y, x);
+    const distance = Math.sqrt(x ** 2 + y ** 2);
+    const rangeNm = (distance / r) * Ship.ndRange;
+    const bearing = (angle * 180 / Math.PI + 90 + Ship.heading + 360) % 360;
+
+    const latRad = Ship.lat * Math.PI / 180;
+    const deltaLat = (rangeNm / 60) * Math.cos(bearing * Math.PI / 180);
+    const deltaLon = (rangeNm / 60) * Math.sin(bearing * Math.PI / 180) / Math.cos(latRad);
+    const newLat = Ship.lat + deltaLat;
+    const newLon = Ship.lon + deltaLon;
+
+    // Check if click is near an existing waypoint
+    const nearbyWp = WaypointSystem.selectClosest(newLat, newLon, 0.3); // 0.3 nm tolerance
+
+    if (nearbyWp) {
+        // Select existing waypoint
+        WaypointSystem.activeWaypointId = nearbyWp.id;
+        console.log(`Selected waypoint: ${nearbyWp.name}`);
+    } else {
+        // Create a new waypoint
+        const wp = WaypointSystem.createWaypoint(null, newLat, newLon, Ship.depth);
+        console.log(`Created new waypoint: ${wp.name}`);
+    }
+
+    Display.updateAll();
+    },
+
+  drawCompassRose(ctx, r) {
     ctx.strokeStyle = COLORS.textWhite;
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(0, 0, radius, 0, Math.PI * 2);
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
     ctx.stroke();
-
-    ctx.fillStyle = COLORS.textWhite;
-    ctx.font = '16px Courier New';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
 
     for (let deg = 0; deg < 360; deg += 10) {
       const angle = deg * Math.PI / 180;
-      const x1 = Math.cos(angle) * radius;
-      const y1 = Math.sin(angle) * radius;
-      const tickLength = (deg % 30 === 0) ? 20 : 10;
-      const x2 = Math.cos(angle) * (radius - tickLength);
-      const y2 = Math.sin(angle) * (radius - tickLength);
+      const tick = deg % 30 === 0 ? 20 : 10;
+      const x1 = Math.cos(angle) * r;
+      const y1 = Math.sin(angle) * r;
+      const x2 = Math.cos(angle) * (r - tick);
+      const y2 = Math.sin(angle) * (r - tick);
       ctx.beginPath();
       ctx.moveTo(x1, y1);
       ctx.lineTo(x2, y2);
       ctx.stroke();
     }
+
+    const cardinals = ['N', 'E', 'S', 'W'];
+    ctx.font = 'bold 20px Arial';
+    cardinals.forEach((dir, i) => {
+      const angle = (i * 90) * Math.PI / 180;
+      const x = Math.cos(angle) * (r - 40);
+      const y = Math.sin(angle) * (r - 40);
+      ctx.fillStyle = COLORS.textWhite;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(dir, x, y);
+    });
   },
 
-  drawOwnship(ctx, centerX, centerY, size) {
-    const scale = size === 'large' ? 1.2 : 1;
-    ctx.strokeStyle = COLORS.textWhite;    // stroke = white
-    ctx.fillStyle = COLORS.screenBg;       // fill = screen bg (hollow look)
-    ctx.lineWidth = size === 'large' ? 3 : 2;
-
-    ctx.beginPath();
-    ctx.moveTo(centerX, centerY - 12 * scale);
-    ctx.lineTo(centerX + 10 * scale, centerY + 12 * scale);
-    ctx.lineTo(centerX - 10 * scale, centerY + 12 * scale);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-  },
-
-  drawHeadingBox(ctx, centerX, centerY, heading, boxY) {
-    const boxWidth = 70, boxHeight = 35;
-    const boxX = centerX - boxWidth / 2;
-
-    ctx.fillStyle = COLORS.secondaryBg;
-    ctx.fillRect(boxX, boxY, boxWidth, boxHeight);
+  drawOwnship(ctx, cx, cy) {
     ctx.strokeStyle = COLORS.textWhite;
     ctx.lineWidth = 2;
-    ctx.strokeRect(boxX, boxY, boxWidth, boxHeight);
-
-    ctx.fillStyle = COLORS.primaryGreen;
-    ctx.font = 'bold 20px Courier New';
-    ctx.textAlign = 'center';
-    ctx.fillText(heading, centerX, boxY + boxHeight / 2 + 7);
-
-    ctx.strokeStyle = COLORS.textGray;
-    ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(centerX, boxY + boxHeight);
-    ctx.lineTo(centerX, centerY);
+    ctx.moveTo(cx, cy - 12);
+    ctx.lineTo(cx + 10, cy + 12);
+    ctx.lineTo(cx - 10, cy + 12);
+    ctx.closePath();
     ctx.stroke();
   },
 
   drawRangeRings(ctx, cx, cy, r, rangeNm) {
     ctx.strokeStyle = COLORS.textGray;
     ctx.lineWidth = 1;
-    const rings = 3;
-    for (let i = 1; i <= rings; i++) {
+    ctx.setLineDash([5, 5]);
+    for (let i = 1; i <= 3; i++) {
+      const rr = (i / 3) * r;
       ctx.beginPath();
-      ctx.arc(cx, cy, (r / rings) * i, 0, Math.PI * 2);
+      ctx.arc(cx, cy, rr, 0, Math.PI * 2);
       ctx.stroke();
+      const labelRange = Math.round((i / 3) * rangeNm);
+      ctx.fillStyle = COLORS.textGray;
+      ctx.font = '10px Courier New';
+      ctx.textAlign = 'left';
+      ctx.fillText(`${labelRange}nm`, cx + rr + 5, cy + 3);
     }
+    ctx.setLineDash([]);
+  },
+
+  drawHeadingBox(ctx, cx, cy, heading, boxY) {
+    const bw = 70, bh = 35, bx = cx - bw / 2;
+    ctx.fillStyle = COLORS.secondaryBg;
+    ctx.fillRect(bx, boxY, bw, bh);
+    ctx.strokeStyle = COLORS.textWhite;
+    ctx.strokeRect(bx, boxY, bw, bh);
+    ctx.fillStyle = COLORS.primaryGreen;
+    ctx.font = 'bold 20px Courier New';
+    ctx.textAlign = 'center';
+    ctx.fillText(heading, cx, boxY + bh / 2 + 7);
   },
 
   drawRangeIndicator(ctx, w, h) {
@@ -396,36 +468,70 @@ export const NavigationDisplay = {
     ctx.fillText(`RNG: ${Ship.ndRange}nm`, w - 20, h - 20);
   },
 
-  drawWaypoints(ctx, centerX, centerY, radius, range, heading, showLabels) {
-    if (!WaypointSystem?.getAllWaypointsWithInfo) return;
-    ctx.save();
-    WaypointSystem.getAllWaypointsWithInfo().forEach(({ waypoint, bearing, distance, isActive }) => {
+  drawPositionInfo(ctx, w, h) {
+    ctx.fillStyle = COLORS.primaryCyan;
+    ctx.font = '12px Courier New';
+    ctx.textAlign = 'left';
+    ctx.fillText(Ship.formatPosition(), 20, h - 20);
+  },
+
+  drawWaypoints(ctx, cx, cy, r, range, heading, showLabels) {
+    if (!WaypointSystem.waypoints.length) return;
+
+    WaypointSystem.waypoints.forEach(wp => {
+      const { bearing, distance } =
+        WaypointSystem.calculateBearingDistance(Ship.lat, Ship.lon, wp.lat, wp.lon);
       if (distance > range) return;
       const angle = (bearing - heading) * Math.PI / 180;
-      const distPx = (distance / range) * radius;
-      const x = centerX + Math.sin(angle) * distPx;
-      const y = centerY - Math.cos(angle) * distPx;
+      const distPx = (distance / range) * r;
+      const x = cx + Math.sin(angle) * distPx;
+      const y = cy - Math.cos(angle) * distPx;
 
-      const color = isActive ? COLORS.primaryGreen : COLORS.textWhite;
-      const size = isActive ? 6 : 5;
+      // Bearing line
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(x, y);
+      ctx.strokeStyle = COLORS.textGray;
+      ctx.setLineDash([3, 3]);
+      ctx.stroke();
+      ctx.setLineDash([]);
 
-      ctx.fillStyle = color;
-      ctx.strokeStyle = color;
+      ctx.strokeStyle = wp.color;
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(x, y - size);
-      ctx.lineTo(x + size, y);
-      ctx.lineTo(x, y + size);
-      ctx.lineTo(x - size, y);
+      const s = 6;
+      switch (wp.category) {
+        case 'CONTROL':
+          ctx.moveTo(x, y - s);
+          ctx.lineTo(x + s, y + s);
+          ctx.lineTo(x - s, y + s);
+          break;
+        case 'RESEARCH':
+          ctx.arc(x, y, s, 0, Math.PI * 2);
+          break;
+        default:
+          ctx.moveTo(x - s, y - s);
+          ctx.lineTo(x + s, y - s);
+          ctx.lineTo(x, y + s);
+      }
       ctx.closePath();
-      ctx.fill();
+      ctx.stroke();
+
+      if (wp.id === WaypointSystem.activeWaypointId) {
+        ctx.strokeStyle = COLORS.primaryGreen;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(x, y, 10, 0, Math.PI * 2);
+        ctx.stroke();
+      }
 
       if (showLabels) {
-        ctx.font = '12px sans-serif';
+        const label = `${wp.name} ${bearing}° / ${distance}nm`;
+        ctx.font = '10px Courier New';
+        ctx.fillStyle = COLORS.textWhite;
         ctx.textAlign = 'center';
-        ctx.fillText(waypoint.name, x, y - 10);
+        ctx.fillText(label, x, y - 12);
       }
     });
-    ctx.restore();
   }
 };
