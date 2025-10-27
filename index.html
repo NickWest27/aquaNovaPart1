@@ -375,8 +375,21 @@
                 padding: 1px;
             }
         }
+        /* Pulse animation for notifications */
+        @keyframes pulse {
+            0%, 100% {
+                box-shadow: 0 0 5px var(--primary-cyan);
+                border-color: var(--primary-cyan);
+            }
+            50% {
+                box-shadow: 0 0 20px var(--primary-cyan), 0 0 30px var(--primary-cyan);
+                border-color: var(--primary-green);
+                background-color: var(--button-active);
+            }
+        }
     </style>
 </head>
+<!-- This is line 392 -->
 <body>
     <!-- Header -->
     <header>
@@ -493,10 +506,10 @@
         };
 
         // ========================================
-        // MODEL - MISSION SYSTEM
+        // MODEL - OPERATIONS SYSTEM
         // ========================================
 
-        const MISSIONS = {
+        const OPERATIONS = {
         "shakedown_dive": {
             id: "shakedown_dive",
             name: "Shakedown Dive",
@@ -532,18 +545,18 @@
         };
 
         // ========================================
-        // MISSION SYSTEM
+        // OPERATIONS SYSTEM
         // ========================================
 
-        const MissionSystem = {
+        const OperationSystem = {
             activeMission: null,
             availableMissions: [],
             completedMissions: [],
             missionLog: [],
             
             init() {
-                // Load missions from MISSIONS object
-                Object.values(MISSIONS).forEach(mission => {
+                // Load missions from OPERATIONS object
+                Object.values(OPERATIONS).forEach(mission => {
                     if (mission.status === 'available') {
                         this.availableMissions.push(mission);
                     }
@@ -551,7 +564,7 @@
             },
             
             startMission(missionId) {
-                const mission = MISSIONS[missionId];
+                const mission = OPERATIONS[missionId];
                 if (!mission) return false;
                 
                 this.activeMission = { ...mission };
@@ -687,7 +700,7 @@
                 
                 // Unlock rewards
                 mission.rewards.unlocks?.forEach(missionId => {
-                    const nextMission = MISSIONS[missionId];
+                    const nextMission = OPERATIONS[missionId];
                     if (nextMission) {
                         nextMission.status = 'available';
                         this.availableMissions.push(nextMission);
@@ -864,7 +877,7 @@
 
         const CommSystem = {
             // Ship commSystem logic moved here:
-            Mode: 'SATELLITE', // SATELLITE, QUANTUM, LASER
+            commMode: 'SATELLITE', // SATELLITE, QUANTUM, LASER
             satellites: 12,
             encryption: 'AES-2048', // QUANTUM-KEY, LASER-SYNC.
             dataRate: 'HIGH', // LOW, MEDIUM, HIGH
@@ -929,16 +942,16 @@
                 this.showNotification(msg);
                 
                 // Refresh comm display if it's active
-                if (Ship.displayMode === 'comms' && CommDisplayManager) {
-                    CommDisplayManager.refresh();
+                if (Ship.displayMode === 'comms' && CommDisplay) {
+                    CommDisplay.refresh();
                 }
             },
             
             showNotification(msg) {
                 // Flash the comms button or show a visual indicator
                 const commsBtn = document.getElementById('btn-comms');
-                if (commsBtn) {
-                    commsBtn.style.animation = 'pulse 0.5s ease-in-out 3';
+                if (commsBtn && CommSystem.unreadCount > 0) {
+                    commsBtn.style.animation = 'pulse 0.5s ease-in-out infinite';
                 }
             },
             
@@ -958,10 +971,10 @@
         };
 
         // ========================================
-        // VIEW - COMMUNICATION DISPLAY MANAGER
+        // VIEW - COMMUNICATION DISPLAY
         // ========================================
 
-        const CommDisplayManager = {
+        const CommDisplay = {
             currentPage: 0,
             messagesPerPage: 8,
             selectedMessageId: null,
@@ -1045,7 +1058,7 @@
                                         padding: 4px; background-color: ${bgColor}; border-left: 3px solid ${typeColor};" 
                                 onmouseover="this.style.backgroundColor='${COLORS.buttonActive}'" 
                                 onmouseout="this.style.backgroundColor='${isSelected ? COLORS.buttonActive : 'transparent'}'"
-                                onclick="CommDisplayManager.selectMessage(${msg.id});">`;
+                                onclick="CommDisplay.selectMessage(${msg.id});">`;
                     
                     html += `<div style="display: flex; justify-content: space-between;">`;
                     html += `<span>${marker}${unreadMarker} ${contact?.name.substring(0, 15) || 'Unknown'}</span>`;
@@ -1118,8 +1131,8 @@
                 html += `</div>`;
                 
                 // Mission objectives (if mission briefing)
-                if (msg.type === 'mission_briefing' && MissionSystem.activeMission) {
-                    const mission = MissionSystem.activeMission;
+                if (msg.type === 'mission_briefing' && OperationSystem.activeMission) {
+                    const mission = OperationSystem.activeMission;
                     html += `<div style="border-top: 1px solid ${COLORS.textGray}; padding-top: 15px; margin-top: 15px;">`;
                     html += `<div style="color: ${COLORS.primaryGreen}; font-weight: bold; margin-bottom: 10px;">PRIMARY OBJECTIVES:</div>`;
                     
@@ -1152,7 +1165,7 @@
                 
                 // Choices (if event with choices)
                 if (msg.choices && msg.choices.length > 0) {
-                    MFDDisplayManager.setScratchpad('RESPONSE: ' + msg.subject);
+                    MFDDisplay.setScratchpad('RESPONSE: ' + msg.subject);
                 }
                 
                 detailElement.innerHTML = html;
@@ -1198,10 +1211,10 @@
         };
 
         // ========================================
-        // VIEW - MFD DISPLAY MANAGER
+        // VIEW - MFD DISPLAY
         // ========================================
         // This should be used but isn't.
-        const MFDDisplayManager = {
+        const MFDDisplay = {
             currentMode: 'HELM',
             currentVariable: '',
             scratchpad: '',
@@ -1351,7 +1364,7 @@
             updateAll() {
                 this.updateScreen();
                 this.updateButtons();
-                MFDDisplayManager.updateDisplay();
+                MFDDisplay.updateDisplay();
             },
             
             updateScreen() {
@@ -1434,8 +1447,8 @@
                 `;
                 
                 // Initialize the comm system UI
-                CommDisplayManager.init();
-                CommDisplayManager.updateCommStatus();
+                CommDisplay.init();
+                CommDisplay.updateCommStatus();
             },
 
             renderSensors() {
@@ -1491,7 +1504,7 @@
                 
                 const activeBtn = document.getElementById(`btn-${Ship.displayMode}`);
                 if (activeBtn) activeBtn.classList.add('active');
-                MFDDisplayManager.setMode(Ship.displayMode);
+                MFDDisplay.setMode(Ship.displayMode);
             }
         };
 
@@ -2529,14 +2542,14 @@
                         Ship.increaseNDRange(); 
                         this.updateDisplay(); 
                         if (Ship.displayMode === 'helm') Instruments.drawNavigationDisplay();
-                        if (Ship.displayMode === 'nav') NavDisplay.draw();
+                        if (Ship.displayMode === 'nav') NavigationDisplay.draw();
                         break;
                     case 'F5': MFD.setPage(HelmMainPage); break;
                     case 'F8': 
                         Ship.decreaseNDRange(); 
                         this.updateDisplay(); 
                         if (Ship.displayMode === 'helm') Instruments.drawNavigationDisplay();
-                        if (Ship.displayMode === 'nav') NavDisplay.draw();
+                        if (Ship.displayMode === 'nav') NavigationDisplay.draw();
                         break;
                 }
             },
@@ -2569,6 +2582,7 @@
             handleSoftKey(key) {
                 switch(key) {
                     case 'F5': MFD.setPage(WaypointMenuPage); break;
+                    case 'F7': MFD.setPage(RangePage); break;
                 }
             },
 
@@ -2582,7 +2596,8 @@
             updateSoftKeys() {
                 MFD.showAllSoftKeys();
                 MFD.setSoftKeyLabel(5, 'WAYPT');
-                MFD.hideSoftKeys([1, 2, 3, 4, 6, 7, 8, 9]);
+                MFD.setSoftKeyLabel(7, 'RANGE');
+                MFD.hideSoftKeys([1, 2, 3, 4, 6, 8, 9]);
             },
 
             exit() {}
@@ -2940,7 +2955,7 @@
                         
                         if (Ship.displayMode === 'nav') {
                             NavFMC.update();
-                            NavDisplay.draw();
+                            NavigationDisplay.draw();
                         }
                         
                         if (WaypointSystem.waypoints.length === 0) {
@@ -3008,7 +3023,7 @@
                             
                             if (Ship.displayMode === 'nav') {
                                 NavFMC.update();
-                                NavDisplay.draw();
+                                NavigationDisplay.draw();
                             }
                             
                             MFD.setPage(WaypointMenuPage);
@@ -3056,17 +3071,17 @@
             handleSoftKey(key) {
                 switch(key) {
                     case 'F1': 
-                        if (MissionSystem.availableMissions.length > 0) {
+                        if (OperationSystem.availableMissions.length > 0) {
                             MFD.setPage(MissionSelectPage);
                         }
                         break;
                     case 'F2':
-                        if (MissionSystem.activeMission) {
+                        if (OperationSystem.activeMission) {
                             MFD.setPage(MissionStatusPage);
                         }
                         break;
                     case 'F3':
-                        if (MissionSystem.missionLog.length > 0) {
+                        if (OperationSystem.missionLog.length > 0) {
                             MFD.setPage(MissionLogPage);
                         }
                         break;
@@ -3077,12 +3092,12 @@
             updateDisplay() {
                 MFD.displayLines[0].textContent = 'TASK LIST';
                 
-                if (MissionSystem.activeMission) {
-                    MFD.displayLines[1].textContent = `ACTIVE: ${MissionSystem.activeMission.name}`;
-                } else if (MissionSystem.availableMissions.length > 0) {
-                    MFD.displayLines[1].textContent = `${MissionSystem.availableMissions.length} AVAILABLE`;
+                if (OperationSystem.activeMission) {
+                    MFD.displayLines[1].textContent = `ACTIVE: ${OperationSystem.activeMission.name}`;
+                } else if (OperationSystem.availableMissions.length > 0) {
+                    MFD.displayLines[1].textContent = `${OperationSystem.availableMissions.length} AVAILABLE`;
                 } else {
-                    MFD.displayLines[1].textContent = 'NO MISSIONS';
+                    MFD.displayLines[1].textContent = 'NO OPERATIONS';
                 }
                 
                 MFD.displayLines[2].textContent = 'SELECT FUNCTION';
@@ -3117,8 +3132,8 @@
                 const fNum = parseInt(key.substring(1));
                 if (fNum >= 1 && fNum <= 9 && fNum !== 5) {
                     const missionIndex = fNum - 1;
-                    if (missionIndex < MissionSystem.availableMissions.length) {
-                        const mission = MissionSystem.availableMissions[missionIndex];
+                    if (missionIndex < OperationSystem.availableMissions.length) {
+                        const mission = OperationSystem.availableMissions[missionIndex];
                         MFD.setPage(MissionBriefingPage);
                         MissionBriefingPage.setMission(mission);
                     }
@@ -3127,7 +3142,7 @@
 
             updateDisplay() {
                 MFD.displayLines[0].textContent = 'AVAILABLE TASKS';
-                MFD.displayLines[1].textContent = `${MissionSystem.availableMissions.length} TASKS`;
+                MFD.displayLines[1].textContent = `${OperationSystem.availableMissions.length} TASKS`;
                 MFD.displayLines[2].textContent = 'SELECT TO VIEW';
                 this.updateSoftKeys();
             },
@@ -3140,8 +3155,8 @@
                 for (let i = 1; i <= 9; i++) {
                     if (i === 5) continue;
                     const missionIndex = i - 1;
-                    if (missionIndex < MissionSystem.availableMissions.length) {
-                        const mission = MissionSystem.availableMissions[missionIndex];
+                    if (missionIndex < OperationSystem.availableMissions.length) {
+                        const mission = OperationSystem.availableMissions[missionIndex];
                         MFD.setSoftKeyLabel(i, mission.name.substring(0, 3).toUpperCase());
                     } else {
                         keysToHide.push(i);
@@ -3169,8 +3184,8 @@
             handleSoftKey(key) {
                 switch(key) {
                     case 'F2':
-                        if (this.selectedMission && !MissionSystem.activeMission) {
-                            MissionSystem.startMission(this.selectedMission.id);
+                        if (this.selectedMission && !OperationSystem.activeMission) {
+                            OperationSystem.startMission(this.selectedMission.id);
                             MFD.scrollDisplay('TASK STARTED');
                             MFD.setPage(MissionMainPage);
                         }
@@ -3191,14 +3206,14 @@
                 
                 MFD.displayLines[0].textContent = this.selectedMission.name.substring(0, 12);
                 MFD.displayLines[1].textContent = this.selectedMission.category.toUpperCase();
-                MFD.displayLines[2].textContent = MissionSystem.activeMission ? 'IN PROGRESS' : 'READY';
+                MFD.displayLines[2].textContent = OperationSystem.activeMission ? 'IN PROGRESS' : 'READY';
                 this.updateSoftKeys();
             },
 
             updateSoftKeys() {
                 MFD.showAllSoftKeys();
                 
-                if (MissionSystem.activeMission) {
+                if (OperationSystem.activeMission) {
                     MFD.setSoftKeyLabel(2, '---');
                 } else {
                     MFD.setSoftKeyLabel(2, 'START');
@@ -3225,14 +3240,14 @@
             },
 
             updateDisplay() {
-                if (!MissionSystem.activeMission) {
+                if (!OperationSystem.activeMission) {
                     MFD.displayLines[0].textContent = 'NO ACTIVE TASKS';
                     MFD.displayLines[1].textContent = '';
                     MFD.displayLines[2].textContent = '';
                     return;
                 }
                 
-                const mission = MissionSystem.activeMission;
+                const mission = OperationSystem.activeMission;
                 const completedPrimary = mission.objectives.primary.filter(o => o.completed).length;
                 const totalPrimary = mission.objectives.primary.length;
                 
@@ -3272,7 +3287,7 @@
             handleSoftKey(key) {
                 switch(key) {
                     case 'F2':
-                        const totalPages = Math.ceil(MissionSystem.missionLog.length / this.logsPerPage);
+                        const totalPages = Math.ceil(OperationSystem.missionLog.length / this.logsPerPage);
                         if (this.currentPage < totalPages - 1) {
                             this.currentPage++;
                             this.updateDisplay();
@@ -3294,7 +3309,7 @@
                 MFD.displayLines[0].textContent = 'CAPTAINS LOG';
                 
                 const startIdx = this.currentPage * this.logsPerPage;
-                const logs = MissionSystem.missionLog.slice(startIdx, startIdx + this.logsPerPage);
+                const logs = OperationSystem.missionLog.slice(startIdx, startIdx + this.logsPerPage);
                 
                 if (logs.length > 0) {
                     const latestLog = logs[0];
@@ -3352,6 +3367,9 @@
                     Ship.setDisplayMode('comms');
                     MFD.setPage(CommMainPage);
                     Display.updateAll();
+                    // Stop pulsing animation when viewed
+                    const commsBtn = document.getElementById('btn-comms');
+                    if (commsBtn) commsBtn.style.animation = 'none';
                 };
 
                 document.getElementById('btn-sensors').onclick = () => {
@@ -3409,8 +3427,20 @@
 
         // Initialize all systems
         Controls.init();
-        MissionSystem.init();
+        OperationSystem.init();
         MFD.init();
+
+        // Start first mission after a brief delay
+        setTimeout(() => {
+            // Start the mission (this automatically sends the message via CommSystem)
+            OperationSystem.startMission('shakedown_dive');
+            
+            // Flash comms button to alert player
+            const commsBtn = document.getElementById('btn-comms');
+            if (commsBtn) {
+                commsBtn.style.animation = 'pulse 0.5s ease-in-out infinite';
+            }
+        }, 3000); // 3 seconds after page load
 
         // ========================================
         // GAME LOOP
@@ -3424,7 +3454,7 @@
             Ship.updateState(delta);
             Ship.updateRates(delta);
             Ship.updatePosition();
-            MissionSystem.checkObjectives();
+            OperationSystem.checkObjectives();
             lastUpdateTime = now;
             
             // Update displays based on current mode
