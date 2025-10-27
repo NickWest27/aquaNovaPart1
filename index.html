@@ -322,6 +322,81 @@
             border-color: var(--primary-green);
         }
 
+        /* ========================================
+          CREW COMMUNICATOR OVERLAY
+        ======================================== */
+        .crewcomm-overlay {
+          position: fixed;
+          inset: 0;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          backdrop-filter: blur(6px) brightness(0.6);
+          background-color: rgba(0, 0, 0, 0.3);
+          z-index: 9999;
+          animation: fadein 0.3s ease-out;
+        }
+
+        .crewcomm-bubble {
+          background: rgba(10, 25, 47, 0.8);
+          border: 2px solid var(--primary-cyan);
+          border-radius: 12px;
+          padding: 20px 25px;
+          color: var(--text-white);
+          font-family: 'Courier New', monospace;
+          width: 60%;
+          max-width: 600px;
+          box-shadow: 0 0 20px rgba(100, 255, 218, 0.3);
+        }
+
+        .crewcomm-header {
+          display: flex;
+          justify-content: space-between;
+          font-size: 12px;
+          color: var(--primary-cyan);
+          border-bottom: 1px solid var(--primary-cyan);
+          padding-bottom: 5px;
+          margin-bottom: 10px;
+        }
+
+        .crewcomm-message {
+          font-size: 16px;
+          margin-bottom: 15px;
+          line-height: 1.4;
+        }
+
+        .crewcomm-options {
+          display: flex;
+          justify-content: center;
+          gap: 20px;
+        }
+
+        .crewcomm-option {
+          background-color: var(--button-active);
+          border: 1px solid var(--primary-cyan);
+          color: var(--primary-cyan);
+          padding: 6px 16px;
+          font-weight: bold;
+          font-family: inherit;
+          border-radius: 6px;
+          cursor: pointer;
+          transition: all 0.2s;
+        }
+        .crewcomm-option:hover {
+          background-color: var(--primary-cyan);
+          color: var(--primary-bg);
+        }
+
+        @keyframes fadein {
+          from { opacity: 0; }
+          to { opacity: 1; }
+        }
+
+        .fade-out {
+          opacity: 0;
+          transition: opacity 0.4s ease-out;
+        }
+
 
         /* Responsive adjustments for small screens */
         @media (max-width: 768px) {
@@ -454,6 +529,7 @@
         <button id="btn-comms">Comms</button>
         <button id="btn-sensors">Sensors</button>
         <button id="btn-engineering">Engineering</button>
+        <button id="btn-lab">Science</button>
     </section>
 
     <script>
@@ -564,24 +640,31 @@
             },
             
             startMission(missionId) {
-                const mission = OPERATIONS[missionId];
-                if (!mission) return false;
-                
-                this.activeMission = { ...mission };
-                this.activeMission.startTime = Date.now();
-                this.activeMission.status = 'active';
-                
-                // Send initial briefing to comms
-                CommSystem.receiveMessage({
-                    from: mission.briefing.from,
-                    subject: mission.briefing.subject,
-                    message: mission.briefing.message,
-                    timestamp: Date.now(),
-                    type: 'mission_briefing'
-                });
-                
-                this.logEvent(`Mission started: ${mission.name}`);
-                return true;
+              const mission = OPERATIONS[missionId];
+              if (!mission) return false;
+
+              this.activeMission = { ...mission };
+              this.activeMission.startTime = Date.now();
+              this.activeMission.status = 'active';
+
+              // Send initial briefing to comms
+              CommSystem.receiveMessage({
+                from: mission.briefing.from,
+                subject: mission.briefing.subject,
+                message: mission.briefing.message,
+                timestamp: Date.now(),
+                type: 'mission_briefing'
+              });
+
+              // Communicator voice line for new mission
+              CrewComm.say({
+                from: 'Communications Officer',
+                message: `Captain, incoming communication from ${mission.briefing.from}.`,
+                type: 'monologue'
+              });
+
+              this.logEvent(`Mission started: ${mission.name}`);
+              return true;
             },
             
             checkObjectives() {
@@ -647,7 +730,7 @@
                 const events = {
                     discover_wreck: () => {
                         CommSystem.receiveMessage({
-                            from: 'sensors',
+                            from: 'Sensor Operations Officer',
                             subject: 'Unusual Contact Detected',
                             message: 'Captain, I\'m picking up metallic echoes at bearing 270, range 0.5nm. Rhythmic pattern suggests artificial origin. Not on any charts. Should we investigate?',
                             timestamp: Date.now(),
@@ -704,6 +787,13 @@
                     if (nextMission) {
                         nextMission.status = 'available';
                         this.availableMissions.push(nextMission);
+
+                        // Communicator notice for new task/communication
+                        CrewComm.say({
+                            from: 'Communications Officer',
+                            message: `Captain, new communication received: "${nextMission.name}" is now available.`,
+                            type: 'monologue'
+                        });
                     }
                 });
                 
@@ -968,6 +1058,86 @@
                 const contacts = window.contactsData || {};
                 return contacts.crew?.[contactId] || contacts.contacts?.[contactId];
             }
+        };
+
+        // ========================================
+        // CREW COMMUNICATOR SYSTEM (BASIC VERSION)
+        // ========================================
+
+        const CrewComm = {
+          lastMessage: null,
+          overlay: null,
+
+          say({ from, to = "Captain", message, type = "monologue", options = [] }) {
+            this.lastMessage = { from, to, message, type, options };
+            if (this.overlay && document.body.contains(this.overlay)) {
+              this.overlay.remove();
+            }
+
+            const el = document.createElement("div");
+            el.className = "crewcomm-overlay";
+            el.innerHTML = `
+              <div class="crewcomm-bubble">
+                <div class="crewcomm-header">
+                  <span class="crewcomm-from">${from}</span>
+                  <span class="crewcomm-time">${new Date().toLocaleTimeString()}</span>
+                </div>
+                <div class="crewcomm-message">${message}</div>
+                ${type === "dialogue" ? this.renderOptions(options) : ""}
+              </div>
+            `;
+            document.body.appendChild(el);
+            this.overlay = el;
+          },
+
+          recallLast() {
+            if (this.lastMessage) {
+              this.say(this.lastMessage);
+            }
+          },
+
+          renderOptions(options) {
+            if (!options?.length) return "";
+            const buttons = options
+              .map(
+                (opt) =>
+                  `<button class="crewcomm-option" onclick="CrewComm.respond('${opt.text}')">${opt.text}</button>`
+              )
+              .join("");
+            return `<div class="crewcomm-options">${buttons}</div>`;
+          },
+
+          respond(choice) {
+            console.log("CrewComm response:", choice);
+            this.close();
+          },
+
+          close() {
+            // Only allow closing if it’s a monologue
+            if (!this.overlay) return;
+            const isDialogue = this.overlay.querySelector(".crewcomm-options");
+            if (isDialogue) return; // require a choice instead
+
+            if (this.overlay && document.body.contains(this.overlay)) {
+              this.overlay.classList.add("fade-out");
+              setTimeout(() => {
+                if (this.overlay && document.body.contains(this.overlay)) {
+                  this.overlay.remove();
+                }
+                this.overlay = null;
+              }, 400);
+            }
+          },
+        };
+
+        // ========================================
+        // MODEL - SCIENCE LAB SYSTEM
+        // ========================================
+
+        const LabSystem = {
+            // Ship science lab
+            currentExperiment: 'NONE', // SATELLITE, QUANTUM, LASER
+            samplesCollected: 0,
         };
 
         // ========================================
@@ -1487,6 +1657,16 @@
                         <p>Hull Integrity: ${Ship.hullIntegrity}%</p>
                         <p>Power Systems: ${Ship.power ? 'NOMINAL' : 'OFFLINE'}</p>
                         <p>Life Support: ${Ship.lifeSupport ? 'OPTIMAL' : 'CRITICAL'}</p>
+                    </div>
+                `;
+            },
+
+            renderLab() {
+                this.screenContent.innerHTML = `
+                    <div class="screen-content">
+                        <h3 class="screen-subtitle">SCIENCE LAB</h3>
+                        <p>Current Experiment: ${LabSystem.currentExperiment}</p>
+                        <p>Samples Collected: ${LabSystem.samplesCollected}</p>
                     </div>
                 `;
             },
@@ -2660,6 +2840,36 @@
             exit() {}
         };
 
+        // LAB MAIN PAGE
+        const LabMainPage = {
+            enter() {
+                MFD.hideKeypads();
+                this.updateDisplay();
+            },
+
+            handleSoftKey(key) {
+                switch(key) {
+                    // No sub-pages yet
+                }
+            },
+
+            updateDisplay() {
+                MFD.displayLines[0].textContent = 'SCIENCE LAB';
+                MFD.displayLines[1].textContent = Ship.getTime('utc');
+                MFD.displayLines[2].textContent = Ship.formatPosition();
+                this.updateSoftKeys();
+            },
+
+            updateSoftKeys() {
+                MFD.showAllSoftKeys();
+                // No sub-pages yet
+
+                MFD.hideSoftKeys([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+            },
+
+            exit() {}
+        };
+
 
         // WAYPOINT MENU SUB-PAGE
         const WaypointMenuPage = {
@@ -3061,7 +3271,7 @@
         };
 
 
-        // MISSION MAIN PAGE
+        // TASK MAIN PAGE
         const MissionMainPage = {
             enter() {
                 MFD.hideKeypads();
@@ -3383,11 +3593,30 @@
                     MFD.setPage(EngineeringMainPage);
                     Display.updateAll();
                 };
+
+                document.getElementById('btn-lab').onclick = () => {
+                    Ship.setDisplayMode('lab');
+                    MFD.setPage(LabMainPage);
+                    Display.updateAll();
+                };
                 
                 // Initial render
                 Display.updateAll();
             }
         };
+                
+        // ========================================
+        // CREW COMM SHORTCUT KEY
+        // ========================================
+        document.addEventListener('keydown', (e) => {
+          if (e.key.toLowerCase() === 'c') {
+            if (CrewComm.overlay) {
+              CrewComm.close();
+            } else {
+              CrewComm.recallLast();
+            }
+          }
+        });
 
         // ========================================
         // MISSION CLOCK
@@ -3409,18 +3638,33 @@
         window.contactsData = {
             "crew": {
                 "sensors": {
+                    "id": "sensors",
                     "name": "Specialist Alex Torres",
-                    "role": "Sensor Operations Officer"
+                    "role": "Sensor Operations Officer",
+                    "bio": "Alex is a former sonar technician with exceptional analytical skills. His ability to interpret sensor data and detect anomalies makes him invaluable for deep-sea exploration."
+
                 },
                 "executiveOfficer": {
+                    "id": "executiveOfficer",
                     "name": "Commander AREA",
-                    "role": "Executive Officer"
+                    "role": "Executive Officer",
+                    "bio": "AREA is a state of the art AI, designed to assist in ship operations and crew management. She is efficient, logical, and always ready to help."
+
+                },
+                "communications": {
+                    "id": "communications",
+                    "name": "Specialist Nicole Brooks",
+                    "role": "Communications Officer",
+                    "bio": "Nicole manages all communications, both internal and external. Her quick thinking and technical skills keep the crew connected to the outside world."
                 }
             },
             "contacts": {
                 "operationsDirector": {
+                    "id": "operationsDirector",
                     "name": "Admiral Elena Vasquez",
-                    "role": "Director of Operations"
+                    "role": "Director of Operations",
+                    "bio": "Admiral Vasquez oversees all O.E.R.A operations. With decades of experience in maritime exploration, she is a respected leader known for her strategic vision and commitment to scientific discovery."
+
                 }
             }
         };
