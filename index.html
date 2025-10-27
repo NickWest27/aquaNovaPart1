@@ -71,8 +71,8 @@
             background-color: var(--secondary-bg);
             border: 1px solid var(--primary-cyan);
             border-radius: 8px;
-            padding: 15px;
-            margin-bottom: 20px;
+            padding: 8px;
+            margin-bottom: 10px;
         }
 
         /* Airbus-style buttons */
@@ -118,8 +118,8 @@
         }
 
         #main-screen-content {
-            padding: 20px;
-            height: calc(600px - 40px - 2em);
+            padding: 4px;
+            height: calc(600px - 8px - 2em);
             overflow: hidden;
             position: relative;
         }
@@ -156,33 +156,37 @@
         .helm-display {
             display: grid;
             grid-template-columns: 1fr 1fr;
-            gap: 20px;
+            gap: 6px;
             height: 100%;
         }
 
-        .helm-half {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
+        .helm-half > div {
+          padding: 0 !important;
+          margin: 0 !important;
         }
 
         .helm-instruments-row {
             display: flex;
             justify-content: center;
             align-items: flex-start;
-            gap: 10px;
-            margin-bottom: 10px;
+            gap: 3px;
+            margin-bottom: 2px;
         }
 
-        .helm-instrument {
-            text-align: center;
+        .helm-instrument canvas {
+          display: block;
+          margin: 0;
         }
 
         canvas {
+            display: block;
+            margin: 0;
+            padding: 0;
             background-color: var(--screen-bg);
             border: 2px solid var(--primary-cyan);
             border-radius: 4px;
         }
+
 
         .nd-placeholder {
             width: 100%;
@@ -203,7 +207,7 @@
             border: 1px solid var(--text-gray);
             border-radius: 4px;
             padding: 10px;
-            margin-top: 10px;
+            margin-top: 4px;
             overflow-x: auto;
         }
 
@@ -467,13 +471,11 @@
 
     <!-- Main Display Screen -->
     <section id="main-screen">
-        <h2>Main Display</h2>
         <div id="main-screen-content"></div>
     </section>
 
     <!--  MFD Control panel -->
     <section id="mfd-panel">
-    <h2>Multi-Function Control Panel</h2>
         <div class="mfd-grid">
 
             <!-- 3x3 Function Buttons -->
@@ -512,9 +514,8 @@
             </div>
         </div>
     </section>
-    <!-- Display Mode Selector (move this AFTER control panel) -->
+    <!-- Display Mode Selector -->
     <section id="display-selector">
-        <h2>Display Mode</h2>
         <button id="btn-external">External</button>
         <button id="btn-helm">Helm</button>
         <button id="btn-nav">Navigation</button>
