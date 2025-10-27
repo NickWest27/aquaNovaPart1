@@ -322,79 +322,71 @@
             border-color: var(--primary-green);
         }
 
-        /* ========================================
-          CREW COMMUNICATOR OVERLAY
-        ======================================== */
-        .crewcomm-overlay {
+        /* === Ethereal Communicator Overlay (CrewComm hybrid) === */
+        #communicator-overlay {
           position: fixed;
-          inset: 0;
+          top: 0; left: 0;
+          width: 100vw; height: 100vh;
+          z-index: 9999;
           display: flex;
           align-items: center;
           justify-content: center;
-          backdrop-filter: blur(6px) brightness(0.6);
-          background-color: rgba(0, 0, 0, 0.3);
-          z-index: 9999;
-          animation: fadein 0.3s ease-out;
+          background: transparent;
+          animation: thoughtFadeIn 0.5s ease-out;
         }
 
-        .crewcomm-bubble {
-          background: rgba(10, 25, 47, 0.8);
-          border: 2px solid var(--primary-cyan);
-          border-radius: 12px;
-          padding: 20px 25px;
+        .comm-glass {
+          background: radial-gradient(ellipse at center, rgba(0,0,0,0.15) 30%, transparent 70%);
+          backdrop-filter: blur(8px);
+          border-radius: 32px;
           color: var(--text-white);
-          font-family: 'Courier New', monospace;
-          width: 60%;
-          max-width: 600px;
-          box-shadow: 0 0 20px rgba(100, 255, 218, 0.3);
+          padding: 24px;
+          text-align: center;
+          max-width: 75%;
+          min-width: 400px;
+          animation: thoughtBubble 0.6s ease-out;
         }
 
-        .crewcomm-header {
-          display: flex;
-          justify-content: space-between;
-          font-size: 12px;
+        .comm-header {
           color: var(--primary-cyan);
-          border-bottom: 1px solid var(--primary-cyan);
-          padding-bottom: 5px;
-          margin-bottom: 10px;
+          font-size: 0.9rem;
+          margin-bottom: 6px;
+          opacity: 0.8;
         }
 
-        .crewcomm-message {
-          font-size: 16px;
-          margin-bottom: 15px;
-          line-height: 1.4;
+        .comm-message {
+          font-size: 1.1rem;
+          line-height: 1.6;
+          color: rgba(255,255,255,0.9);
+          margin-bottom: 16px;
         }
 
-        .crewcomm-options {
+        .comm-options {
           display: flex;
           justify-content: center;
-          gap: 20px;
+          gap: 16px;
         }
 
-        .crewcomm-option {
-          background-color: var(--button-active);
-          border: 1px solid var(--primary-cyan);
-          color: var(--primary-cyan);
-          padding: 6px 16px;
-          font-weight: bold;
-          font-family: inherit;
-          border-radius: 6px;
+        .comm-dialogue-text {
           cursor: pointer;
-          transition: all 0.2s;
+          color: rgba(255,255,255,0.8);
+          padding: 10px 16px;
+          border-radius: 16px;
+          background: rgba(255,255,255,0.05);
+          transition: all 0.3s ease;
         }
-        .crewcomm-option:hover {
-          background-color: var(--primary-cyan);
-          color: var(--primary-bg);
+        .comm-dialogue-text:hover {
+          background: rgba(255,255,255,0.15);
+          color: rgba(255,255,255,1);
         }
 
-        @keyframes fadein {
+        @keyframes thoughtFadeIn {
           from { opacity: 0; }
           to { opacity: 1; }
         }
-
-        .fade-out {
-          opacity: 0;
-          transition: opacity 0.4s ease-out;
+        @keyframes thoughtBubble {
+          from { opacity: 0; transform: scale(0.95); backdrop-filter: blur(0); }
+          to { opacity: 1; transform: scale(1); backdrop-filter: blur(8px); }
         }
 
 
@@ -658,7 +650,7 @@
 
               // Communicator voice line for new mission
               CrewComm.say({
-                from: 'Communications Officer',
+                from: 'communications',
                 message: `Captain, incoming communication from ${mission.briefing.from}.`,
                 type: 'monologue'
               });
@@ -730,7 +722,7 @@
                 const events = {
                     discover_wreck: () => {
                         CommSystem.receiveMessage({
-                            from: 'Sensor Operations Officer',
+                            from: 'sensors',
                             subject: 'Unusual Contact Detected',
                             message: 'Captain, I\'m picking up metallic echoes at bearing 270, range 0.5nm. Rhythmic pattern suggests artificial origin. Not on any charts. Should we investigate?',
                             timestamp: Date.now(),
@@ -790,7 +782,7 @@
 
                         // Communicator notice for new task/communication
                         CrewComm.say({
-                            from: 'Communications Officer',
+                            from: 'CommunicationsOfficer',
                             message: `Captain, new communication received: "${nextMission.name}" is now available.`,
                             type: 'monologue'
                         });
@@ -1061,7 +1053,7 @@
         };
 
         // ========================================
-        // CREW COMMUNICATOR SYSTEM (BASIC VERSION)
+        // CREW COMMUNICATOR SYSTEM (Ethereal Communicator Hybrid)
         // ========================================
 
         const CrewComm = {
@@ -1070,24 +1062,40 @@
 
           say({ from, to = "Captain", message, type = "monologue", options = [] }) {
             this.lastMessage = { from, to, message, type, options };
-            if (this.overlay && document.body.contains(this.overlay)) {
-              this.overlay.remove();
+            if (this.overlay && document.body.contains(this.overlay)) this.overlay.remove();
+
+            // Resolve contact info if available
+            let displayFrom = from;
+            const contact = CommSystem.getContactInfo(from);
+            if (contact) {
+              displayFrom = `${contact.name}${contact.role ? ' – ' + contact.role : ''}`;
             }
 
-            const el = document.createElement("div");
-            el.className = "crewcomm-overlay";
+            const el = document.createElement('div');
+            el.id = 'communicator-overlay';
             el.innerHTML = `
-              <div class="crewcomm-bubble">
-                <div class="crewcomm-header">
-                  <span class="crewcomm-from">${from}</span>
-                  <span class="crewcomm-time">${new Date().toLocaleTimeString()}</span>
-                </div>
-                <div class="crewcomm-message">${message}</div>
-                ${type === "dialogue" ? this.renderOptions(options) : ""}
+              <div class="comm-glass">
+                <div class="comm-header">${displayFrom}</div>
+                <div class="comm-message">${message}</div>
+                ${type === "dialogue"
+                  ? `<div class="comm-options">${options.map(o =>
+                      `<span class="comm-dialogue-text" onclick="CrewComm.respond('${o.text}')">${o.text}</span>`
+                    ).join('')}</div>`
+                  : ''}
               </div>
             `;
             document.body.appendChild(el);
             this.overlay = el;
+
+            // Allow click-away dismissal for monologues only
+            el.addEventListener('click', (e) => {
+              if (type === 'monologue') {
+                const bubble = el.querySelector('.comm-glass');
+                if (bubble && !bubble.contains(e.target)) {
+                  this.close();
+                }
+              }
+            });
           },
 
           recallLast() {
@@ -1097,14 +1105,8 @@
           },
 
           renderOptions(options) {
-            if (!options?.length) return "";
-            const buttons = options
-              .map(
-                (opt) =>
-                  `<button class="crewcomm-option" onclick="CrewComm.respond('${opt.text}')">${opt.text}</button>`
-              )
-              .join("");
-            return `<div class="crewcomm-options">${buttons}</div>`;
+            // Not used in new overlay, options rendered inline in say()
+            return "";
           },
 
           respond(choice) {
@@ -1115,7 +1117,7 @@
           close() {
             // Only allow closing if it’s a monologue
             if (!this.overlay) return;
-            const isDialogue = this.overlay.querySelector(".crewcomm-options");
+            const isDialogue = this.overlay.querySelector(".comm-options");
             if (isDialogue) return; // require a choice instead
 
             if (this.overlay && document.body.contains(this.overlay)) {
