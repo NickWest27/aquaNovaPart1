@@ -6,6 +6,25 @@
     <title>Aqua Nova - Deep Sea Research Vessel</title>
 
     <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: var(--primary-bg);
+        }
+
+        #ui-scale-wrapper {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 1920px;
+            height: 1080px;
+            transform: translate(-50%, -50%) scale(var(--ui-scale, 1));
+            transform-origin: center center;
+            background-color: var(--primary-bg);
+        }
         /* Unified Color Scheme */
         :root {
             --primary-bg: #0a192f;
@@ -114,7 +133,6 @@
             background-color: var(--screen-bg);
             border: 3px solid var(--primary-cyan);
             height: 600px;
-            max-height: 600px;
         }
 
         #main-screen-content {
@@ -209,6 +227,10 @@
             padding: 10px;
             margin-top: 4px;
             overflow-x: auto;
+            height: 200px;
+        }
+        #display-selector {
+            height: 80px;
         }
 
         .mfd-grid {
@@ -462,70 +484,82 @@
 </head>
 <!-- This is line 392 -->
 <body>
-    <!-- Header -->
-    <header>
-        <h1>AQUA NOVA</h1>
-        <p style="color: var(--primary-cyan);">Deep Sea Research Vessel</p>
-        <p id="mission-clock">Mission Time: --:--:--</p>
-    </header>
+    <div id="ui-scale-wrapper">
+        <!-- Header -->
+        <header>
+            <h1>AQUA NOVA</h1>
+            <p style="color: var(--primary-cyan);">Deep Sea Research Vessel</p>
+            <p id="mission-clock">Mission Time: --:--:--</p>
+        </header>
 
-    <!-- Main Display Screen -->
-    <section id="main-screen">
-        <div id="main-screen-content"></div>
-    </section>
+        <!-- Main Display Screen -->
+        <section id="main-screen">
+            <div id="main-screen-content"></div>
+        </section>
 
-    <!--  MFD Control panel -->
-    <section id="mfd-panel">
-        <div class="mfd-grid">
+        <!--  MFD Control panel -->
+        <section id="mfd-panel">
+            <div class="mfd-grid">
 
-            <!-- 3x3 Function Buttons -->
-            <div class="mfd-column">
-            <div class="mfd-button-grid">
-                <button data-key="F1">F1</button><button data-key="F2">F2</button><button data-key="F3">F3</button>
-                <button data-key="F4">F4</button><button data-key="F5">F5</button><button data-key="F6">F6</button>
-                <button data-key="F7">F7</button><button data-key="F8">F8</button><button data-key="F9">F9</button>
-            </div>
-            </div>
+                <!-- 3x3 Function Buttons -->
+                <div class="mfd-column">
+                <div class="mfd-button-grid">
+                    <button data-key="F1">F1</button><button data-key="F2">F2</button><button data-key="F3">F3</button>
+                    <button data-key="F4">F4</button><button data-key="F5">F5</button><button data-key="F6">F6</button>
+                    <button data-key="F7">F7</button><button data-key="F8">F8</button><button data-key="F9">F9</button>
+                </div>
+                </div>
 
-            <!-- 3-line Feedback Display -->
-            <div class="mfd-column">
-            <div class="mfd-display">
-                <p id="mfd-line1">LINE 1</p>
-                <p id="mfd-line2">LINE 2</p>
-                <p id="mfd-line3">LINE 3</p>
-            </div>
-            </div>
+                <!-- 3-line Feedback Display -->
+                <div class="mfd-column">
+                <div class="mfd-display">
+                    <p id="mfd-line1">LINE 1</p>
+                    <p id="mfd-line2">LINE 2</p>
+                    <p id="mfd-line3">LINE 3</p>
+                </div>
+                </div>
 
-            <!-- 10x3 Letter Keypad -->
-            <div class="mfd-column">
-            <div class="mfd-letter-grid">
-                <button>Q</button><button>W</button><button>E</button><button>R</button><button>T</button><button>Y</button><button>U</button><button>I</button><button>O</button><button>P</button>
-                <button>A</button><button>S</button><button>D</button><button>F</button><button>G</button><button>H</button><button>J</button><button>K</button><button>L</button><button>ENT</button>
-                <button>Z</button><button>X</button><button>C</button><button>V</button><button>B</button><button>N</button><button>M</button><button>SPC</button><button>BCK</button><button>CLR</button>
-            </div>
-            </div>
+                <!-- 10x3 Letter Keypad -->
+                <div class="mfd-column">
+                <div class="mfd-letter-grid">
+                    <button>Q</button><button>W</button><button>E</button><button>R</button><button>T</button><button>Y</button><button>U</button><button>I</button><button>O</button><button>P</button>
+                    <button>A</button><button>S</button><button>D</button><button>F</button><button>G</button><button>H</button><button>J</button><button>K</button><button>L</button><button>ENT</button>
+                    <button>Z</button><button>X</button><button>C</button><button>V</button><button>B</button><button>N</button><button>M</button><button>SPC</button><button>BCK</button><button>CLR</button>
+                </div>
+                </div>
 
-            <!-- 4x3 Numeric Keypad -->
-            <div class="mfd-column">
-            <div class="mfd-number-grid">
-                <button>1</button><button>2</button><button>3</button><button>+/-</button>
-                <button>4</button><button>5</button><button>6</button><button>.</button>
-                <button>7</button><button>8</button><button>9</button><button>0</button>
+                <!-- 4x3 Numeric Keypad -->
+                <div class="mfd-column">
+                <div class="mfd-number-grid">
+                    <button>1</button><button>2</button><button>3</button><button>+/-</button>
+                    <button>4</button><button>5</button><button>6</button><button>.</button>
+                    <button>7</button><button>8</button><button>9</button><button>0</button>
+                </div>
             </div>
-        </div>
-    </section>
-    <!-- Display Mode Selector -->
-    <section id="display-selector">
-        <button id="btn-external">External</button>
-        <button id="btn-helm">Helm</button>
-        <button id="btn-nav">Navigation</button>
-        <button id="btn-comms">Comms</button>
-        <button id="btn-sensors">Sensors</button>
-        <button id="btn-engineering">Engineering</button>
-        <button id="btn-lab">Science</button>
-    </section>
+        </section>
+        <!-- Display Mode Selector -->
+        <section id="display-selector">
+            <button id="btn-external">External</button>
+            <button id="btn-helm">Helm</button>
+            <button id="btn-nav">Navigation</button>
+            <button id="btn-comms">Comms</button>
+            <button id="btn-sensors">Sensors</button>
+            <button id="btn-engineering">Engineering</button>
+            <button id="btn-lab">Science</button>
+        </section>
+    </div>
 
     <script>
+        // UI scaling: scale wrapper to fit window
+        function applyScale() {
+            const baseW = 1920;
+            const baseH = 1080;
+            const scale = Math.min(window.innerWidth / baseW, window.innerHeight / baseH);
+            document.documentElement.style.setProperty('--ui-scale', scale.toFixed(4));
+        }
+
+        window.addEventListener('resize', applyScale);
+        window.addEventListener('load', applyScale);
         // ========================================
         // GLOBAL CONSTANTS AND UTILITIES
         // ========================================
