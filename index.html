@@ -583,7 +583,7 @@
 
         const CONFIG = {
             SPEED: { STEP: 5, MAX_RATE: 1, MIN: -15, MAX: 160 },
-            DEPTH: { STEP: 100, MAX_RATE: 10, MIN: 0, MAX: 2400, CRUSH: 2400 },
+            DEPTH: { STEP: 100, MAX_RATE: 10, MIN: 0, MAX: 2400, CRUSH: 3000 },
             HEADING: { STEP: 10, MAX_RATE: 3 },
             PHYSICS_HZ: 20,
             RENDER_HZ: 2,
@@ -2106,33 +2106,70 @@
 
             renderHelm() {
                 this.screenContent.innerHTML = `
-                    <div class="helm-display">
-                        <div class="helm-half">
-                            <div class="helm-instruments-row">
-                                <div class="helm-instrument">
-                                    <canvas id="canvas-speed" width="60" height="300"></canvas>
-                                </div>
-                                <div class="helm-instrument">
-                                    <canvas id="canvas-horizon" width="300" height="300"></canvas>
-                                </div>
-                                <div class="helm-instrument">
-                                    <canvas id="canvas-depth" width="60" height="300"></canvas>
-                                </div>
+                    <div style="display: flex; height: 100%; gap: 10px;">
+                        <!-- Left Panel: Flight Instruments -->
+                        <div style="width: 35%; display: flex; flex-direction: column; gap: 10px; height: 100%;">
+                          <div style="
+                              position: relative;
+                              background-color: ${COLORS.secondaryBg};
+                              border: 2px solid ${COLORS.primaryCyan};
+                              border-radius: 4px;
+                              flex: 1;
+                              overflow: hidden;
+                          ">
+                            <!-- Title -->
+                            <div style="
+                                color: ${COLORS.primaryGreen};
+                                font-weight: bold;
+                                font-size: 14px;
+                                text-align: center;
+                                border-bottom: 1px solid ${COLORS.primaryCyan};
+                                padding: 5px 0;
+                                position: relative;
+                                z-index: 5;
+                                background: rgba(17,34,64,0.85);
+                            ">
+                              FLIGHT INSTRUMENTS
                             </div>
-                            <div class="helm-instrument">
-                                <canvas id="canvas-heading" width="420" height="60"></canvas>
-                            </div>
+
+                            <!-- Full background horizon -->
+                            <canvas id="canvas-horizon"
+                              width="500" height="500"
+                              style="position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+                                    width:100%; height:100%); z-index:1;">
+                            </canvas>
+
+                            <!-- Speed tape -->
+                            <canvas id="canvas-speed"
+                              width="60" height="500"
+                              style="position:absolute; top:50%; left:0; transform:translateY(-50%); z-index:2;">
+                            </canvas>
+
+                            <!-- Depth tape -->
+                            <canvas id="canvas-depth"
+                              width="60" height="500"
+                              style="position:absolute; top:50%; right:0; transform:translateY(-50%); z-index:2;">
+                            </canvas>
+
+                            <!-- Heading tape -->
+                            <canvas id="canvas-heading"
+                              width="500" height="60"
+                              style="position:absolute; bottom:0; left:50%; transform:translateX(-50%); z-index:2;">
+                            </canvas>
+                          </div>
                         </div>
-                        <div class="helm-half">
-                            <div style="width: 100%; height: 100%; position: relative;">
-                                <canvas id="canvas-nd" width="400" height="400" style="margin: 0 auto; display: block;"></canvas>
+    
+                        <!-- Right Panel: Navigation Display (ND) -->
+                        <div style="width: 65%; background-color: ${COLORS.screenBg}; border: 2px solid ${COLORS.primaryCyan}; padding: 10px; display: flex; align-items: center; justify-content: center;">
+                            <div style="display: flex; flex-direction: column; width: 100%; height: 100%; align-items: center; justify-content: center;">
+                                <div style="color: ${COLORS.primaryGreen}; font-weight: bold; font-size: 14px; margin-bottom: 6px; text-align: center; border-bottom: 1px solid ${COLORS.primaryCyan}; padding-bottom: 4px; width: 100%;">NAV DISPLAY</div>
+                                <canvas id="canvas-nd" width="1200" height="500"></canvas>
                             </div>
                         </div>
                     </div>
                 `;
-                
                 Instruments.init();
-                Instruments.drawAll();
+                Instruments.drawAll(); // includes ND via drawNavigationDisplay()
             },
 
             renderComms() {
@@ -2184,14 +2221,22 @@
             renderNav() {
                 this.screenContent.innerHTML = `
                     <div style="display: flex; height: 100%; gap: 10px;">
-                        <div id="nav-fmc" style="width: 30%; display: flex; flex-direction: column; gap: 5px;">
-                            <div style="background-color: ${COLORS.screenBg}; border: 2px solid ${COLORS.primaryCyan}; 
-                                        padding: 10px; flex-grow: 1; overflow-y: auto; font-family: 'Courier New', monospace;">
-                                <div id="fmc-content" style="color: ${COLORS.primaryCyan}; font-size: 12px; line-height: 1.4;"></div>
+                        <!-- Left Panel: FMC -->
+                        <div style="width: 30%; display: flex; flex-direction: column; gap: 5px;">
+                            <div style="background-color: ${COLORS.screenBg}; border: 2px solid ${COLORS.primaryCyan}; padding: 10px; border-radius: 4px;">
+                                <div style="color: ${COLORS.primaryGreen}; font-weight: bold; font-size: 14px; margin-bottom: 8px; text-align: center; border-bottom: 1px solid ${COLORS.primaryCyan}; padding-bottom: 5px;">
+                                    NAV FMC
+                                </div>
+                                <div id="fmc-content" style="color: ${COLORS.primaryCyan}; font-size: 12px; line-height: 1.4; font-family: 'Courier New', monospace; max-height: calc(100% - 40px); overflow-y: auto;"></div>
                             </div>
                         </div>
-                        <div style="width: 70%; display: flex; align-items: center; justify-content: center;">
-                            <canvas id="canvas-nav-nd" width="500" height="500"></canvas>
+
+                        <!-- Right Panel: Navigation Display -->
+                        <div style="width: 70%; background-color: ${COLORS.screenBg}; border: 2px solid ${COLORS.primaryCyan}; padding: 10px; display: flex; align-items: center; justify-content: center;">
+                            <div style="display: flex; flex-direction: column; width: 100%; height: 100%; align-items: center; justify-content: center;">
+                                <div style="color: ${COLORS.primaryGreen}; font-weight: bold; font-size: 14px; margin-bottom: 6px; text-align: center; border-bottom: 1px solid ${COLORS.primaryCyan}; padding-bottom: 4px; width: 100%;">NAV DISPLAY</div>
+                                <canvas id="canvas-nav-nd" width="500" height="500"></canvas>
+                            </div>
                         </div>
                     </div>
                 `;
@@ -2282,7 +2327,7 @@
                 });
                 
                 const ndCanvas = document.getElementById('canvas-nd');
-                if (ndCanvas) ndCanvas.onclick = (e) => NDRenderer.handleNDClick(e, ndCanvas);
+                if (ndCanvas) ndCanvas.onclick = (e) => NavigationDisplay.handleClick(e, ndCanvas);
             },
             
             drawAll() {
