@@ -1172,9 +1172,313 @@
         // ========================================
 
         const LabSystem = {
-            // Ship science lab
-            currentExperiment: 'NONE', // SATELLITE, QUANTUM, LASER
-            samplesCollected: 0,
+            samples: [],
+            nextSampleId: 1,
+            storageCapacity: 20,
+            analysisQueue: [],
+            
+            // Sample types with their requirements and properties
+            sampleTypes: {
+                WATER: {
+                    name: 'Water Sample',
+                    collectionTime: 2000, // ms
+                    analysisTime: 5000,
+                    depthRange: { min: 0, max: 2400 },
+                    maxSpeed: 10,
+                    color: '#4da6ff'
+                },
+                BIOLOGICAL: {
+                    name: 'Biological Specimen',
+                    collectionTime: 4000,
+                    analysisTime: 10000,
+                    depthRange: { min: 200, max: 2400 },
+                    maxSpeed: 5,
+                    color: '#00ff88'
+                },
+                SEDIMENT: {
+                    name: 'Sediment Core',
+                    collectionTime: 6000,
+                    analysisTime: 8000,
+                    depthRange: { min: 500, max: 2400 },
+                    maxSpeed: 2,
+                    color: '#cd853f'
+                },
+                CHEMICAL: {
+                    name: 'Chemical Sample',
+                    collectionTime: 3000,
+                    analysisTime: 7000,
+                    depthRange: { min: 0, max: 2400 },
+                    maxSpeed: 8,
+                    color: '#ffa500'
+                }
+            },
+            
+            // Check if conditions are suitable for sample collection
+            canCollect(sampleType) {
+                const type = this.sampleTypes[sampleType];
+                if (!type) return { can: false, reason: 'Invalid sample type' };
+                
+                if (this.samples.length >= this.storageCapacity) {
+                    return { can: false, reason: 'Storage full' };
+                }
+                
+                if (Ship.depth < type.depthRange.min || Ship.depth > type.depthRange.max) {
+                    return { can: false, reason: `Depth must be ${type.depthRange.min}-${type.depthRange.max}m` };
+                }
+                
+                if (Math.abs(Ship.speed) > type.maxSpeed) {
+                    return { can: false, reason: `Speed too high (max ${type.maxSpeed} kts)` };
+                }
+                
+                return { can: true };
+            },
+            
+            // Start collecting a sample
+            collectSample(sampleType, callback) {
+                const check = this.canCollect(sampleType);
+                if (!check.can) {
+                    if (callback) callback(false, check.reason);
+                    return;
+                }
+                
+                const type = this.sampleTypes[sampleType];
+                MFD.scrollDisplay(`COLLECTING ${sampleType}...`);
+                
+                setTimeout(() => {
+                    const sample = {
+                        id: this.nextSampleId++,
+                        type: sampleType,
+                        typeName: type.name,
+                        depth: Ship.depth,
+                        location: { lat: Ship.lat, lon: Ship.lon },
+                        timestamp: Date.now(),
+                        analyzed: false,
+                        quality: this.calculateQuality(sampleType),
+                        results: null
+                    };
+                    
+                    this.samples.push(sample);
+                    MFD.scrollDisplay(`${sampleType} COLLECTED`);
+                    
+                    if (callback) callback(true, sample);
+                    
+                    // Update mission objectives if applicable
+                    if (OperationSystem.activeMission) {
+                        const sampleObj = OperationSystem.findObjective('collect_data');
+                        if (sampleObj && sampleObj.type === 'samples') {
+                            sampleObj.current = this.samples.length;
+                            OperationSystem.checkObjectives();
+                        }
+                    }
+                }, type.collectionTime);
+            },
+            
+            // Calculate sample quality based on conditions
+            calculateQuality(sampleType) {
+                const type = this.sampleTypes[sampleType];
+                let quality = 100;
+                
+                // Speed penalty
+                const speedRatio = Math.abs(Ship.speed) / type.maxSpeed;
+                quality -= speedRatio * 20;
+                
+                // Depth optimality (best quality in middle of range)
+                const depthRange = type.depthRange.max - type.depthRange.min;
+                const optimalDepth = type.depthRange.min + (depthRange / 2);
+                const depthDeviation = Math.abs(Ship.depth - optimalDepth) / (depthRange / 2);
+                quality -= depthDeviation * 15;
+                
+                // Random variation
+                quality += (Math.random() - 0.5) * 10;
+                
+                return Math.max(50, Math.min(100, Math.round(quality)));
+            },
+            
+            // Start analyzing a sample
+            analyzeSample(sampleId, callback) {
+                const sample = this.samples.find(s => s.id === sampleId);
+                if (!sample) {
+                    if (callback) callback(false, 'Sample not found');
+                    return;
+                }
+                
+                if (sample.analyzed) {
+                    if (callback) callback(false, 'Already analyzed');
+                    return;
+                }
+                
+                // Check if already in queue
+                if (this.analysisQueue.find(a => a.sampleId === sampleId)) {
+                    if (callback) callback(false, 'Already analyzing');
+                    return;
+                }
+                
+                const type = this.sampleTypes[sample.type];
+                MFD.scrollDisplay(`ANALYZING ${sample.type}...`);
+                
+                const analysis = {
+                    sampleId: sampleId,
+                    startTime: Date.now(),
+                    duration: type.analysisTime,
+                    callback: callback
+                };
+                
+                this.analysisQueue.push(analysis);
+            },
+            
+            // Update analysis queue (called by game loop)
+            updateAnalysis() {
+                const now = Date.now();
+                const completed = [];
+                
+                this.analysisQueue.forEach((analysis, index) => {
+                    if (now - analysis.startTime >= analysis.duration) {
+                        completed.push(index);
+                        
+                        const sample = this.samples.find(s => s.id === analysis.sampleId);
+                        if (sample) {
+                            sample.analyzed = true;
+                            sample.results = this.generateResults(sample);
+                            
+                            MFD.scrollDisplay(`${sample.type} COMPLETE`);
+                            
+                            if (analysis.callback) {
+                                analysis.callback(true, sample);
+                            }
+                            
+                            // Check for discoveries
+                            this.checkDiscovery(sample);
+                        }
+                    }
+                });
+                
+                // Remove completed analyses (in reverse to maintain indices)
+                completed.reverse().forEach(index => {
+                    this.analysisQueue.splice(index, 1);
+                });
+            },
+            
+            // Generate analysis results based on sample type and quality
+            generateResults(sample) {
+                const results = {
+                    quality: sample.quality,
+                    findings: []
+                };
+                
+                switch(sample.type) {
+                    case 'WATER':
+                        results.temperature = (15 - (sample.depth / 200)).toFixed(1) + '°C';
+                        results.salinity = (34 + (sample.depth / 500)).toFixed(1) + ' PSU';
+                        results.ph = (7.8 - (sample.depth / 2000)).toFixed(2);
+                        results.oxygen = Math.max(2, (8 - (sample.depth / 400))).toFixed(1) + ' mg/L';
+                        
+                        if (sample.quality > 80) {
+                            results.findings.push('Trace minerals detected');
+                        }
+                        if (sample.depth > 1000 && Math.random() > 0.7) {
+                            results.findings.push('Unusual chemical signature');
+                        }
+                        break;
+                        
+                    case 'BIOLOGICAL':
+                        const speciesCount = Math.floor(sample.quality / 20) + 1;
+                        results.organisms = speciesCount;
+                        results.findings.push(`${speciesCount} organism(s) identified`);
+                        
+                        if (sample.quality > 85 && Math.random() > 0.6) {
+                            results.findings.push('Potential new species');
+                            results.discovery = 'NEW_SPECIES';
+                        }
+                        if (sample.depth > 1500) {
+                            results.findings.push('Bioluminescent properties');
+                        }
+                        break;
+                        
+                    case 'SEDIMENT':
+                        results.age = Math.floor((sample.depth * 1000) + Math.random() * 10000) + ' years';
+                        results.composition = ['Silica', 'Clay', 'Organic matter'];
+                        
+                        if (sample.quality > 80) {
+                            results.findings.push('Well-preserved core');
+                        }
+                        if (Math.random() > 0.8) {
+                            results.findings.push('Volcanic ash layer detected');
+                        }
+                        break;
+                        
+                    case 'CHEMICAL':
+                        results.compounds = ['NaCl', 'MgSO4', 'CaCO3'];
+                        results.concentration = (sample.depth / 100).toFixed(2) + ' ppm';
+                        
+                        if (sample.depth > 1200 && Math.random() > 0.7) {
+                            results.findings.push('Hydrothermal activity indicators');
+                            results.discovery = 'VENT_SIGNATURE';
+                        }
+                        break;
+                }
+                
+                return results;
+            },
+            
+            // Check if sample reveals a discovery
+            checkDiscovery(sample) {
+                if (!sample.results.discovery) return;
+                
+                switch(sample.results.discovery) {
+                    case 'NEW_SPECIES':
+                        CommSystem.receiveMessage({
+                            from: 'labTechnician',
+                            subject: 'Significant Discovery',
+                            message: `Captain, the specimen from ${sample.depth}m shows DNA sequences we've never seen before. This could be a new species! Recommend we collect more samples from this depth range.`,
+                            timestamp: Date.now(),
+                            type: 'event'
+                        });
+                        
+                        // Update mission objective
+                        if (OperationSystem.activeMission) {
+                            const speciesObj = OperationSystem.findObjective('catalog_species');
+                            if (speciesObj) {
+                                speciesObj.current++;
+                                OperationSystem.checkObjectives();
+                            }
+                        }
+                        break;
+                        
+                    case 'VENT_SIGNATURE':
+                        CommSystem.receiveMessage({
+                            from: 'labTechnician',
+                            subject: 'Chemical Anomaly',
+                            message: `Chemical analysis indicates hydrothermal vent activity nearby. The sulfur and mineral concentrations are off the charts. This could be a major discovery if we can locate the source.`,
+                            timestamp: Date.now(),
+                            type: 'event'
+                        });
+                        break;
+                }
+            },
+            
+            // Get sample by ID
+            getSample(id) {
+                return this.samples.find(s => s.id === id);
+            },
+            
+            // Delete a sample
+            deleteSample(id) {
+                const index = this.samples.findIndex(s => s.id === id);
+                if (index !== -1) {
+                    this.samples.splice(index, 1);
+                    return true;
+                }
+                return false;
+            },
+            
+            // Get storage info
+            getStorageInfo() {
+                return {
+                    used: this.samples.length,
+                    capacity: this.storageCapacity,
+                    percentFull: Math.round((this.samples.length / this.storageCapacity) * 100)
+                };
+            }
         };
 
         // ========================================
@@ -1414,6 +1718,215 @@
             refresh() {
                 this.updateMessageList();
                 this.updateMessageDetail();
+            }
+        };
+
+        // ========================================
+        // VIEW - LAB DISPLAY
+        // ========================================
+
+        const LabDisplay = {
+            selectedSampleId: null,
+            
+            init() {
+                this.updateStorageDisplay();
+                this.updateSampleList();
+                this.updateSampleDetail();
+                
+                // Set up refresh interval
+                this.refreshInterval = setInterval(() => {
+                    if (Ship.displayMode === 'lab') {
+                        this.updateStorageDisplay();
+                        this.updateSampleList();
+                        if (this.selectedSampleId) {
+                            this.updateSampleDetail();
+                        }
+                    }
+                }, 1000);
+            },
+            
+            updateStorageDisplay() {
+                const display = document.getElementById('lab-storage-display');
+                if (!display) return;
+                
+                const storage = LabSystem.getStorageInfo();
+                const analyzing = LabSystem.analysisQueue.length;
+                
+                let html = '';
+                html += `<div style="color: ${COLORS.primaryCyan};">CAPACITY: ${storage.used}/${storage.capacity}</div>`;
+                html += `<div style="color: ${storage.percentFull > 80 ? COLORS.errorRed : COLORS.primaryCyan};">USAGE: ${storage.percentFull}%</div>`;
+                html += `<div style="color: ${COLORS.primaryCyan};">ANALYZING: ${analyzing}</div>`;
+                
+                // Storage bar
+                const barWidth = 100;
+                const fillWidth = Math.floor(barWidth * storage.percentFull / 100);
+                const barColor = storage.percentFull > 80 ? COLORS.errorRed : COLORS.primaryGreen;
+                html += `<div style="margin-top: 8px; width: ${barWidth}px; height: 8px; border: 1px solid ${COLORS.primaryCyan}; background: ${COLORS.screenBg};">`;
+                html += `<div style="width: ${fillWidth}px; height: 100%; background: ${barColor};"></div>`;
+                html += `</div>`;
+                
+                display.innerHTML = html;
+            },
+            
+            updateSampleList() {
+                const listElement = document.getElementById('lab-sample-list');
+                if (!listElement) return;
+                
+                if (LabSystem.samples.length === 0) {
+                    listElement.innerHTML = `
+                        <div style="text-align: center; padding: 20px;">
+                            <p style="color: ${COLORS.textGray};">NO SAMPLES</p>
+                            <p style="color: ${COLORS.textGray}; font-size: 10px; margin-top: 10px;">
+                                Use MFD COLLECT<br>to gather samples
+                            </p>
+                        </div>
+                    `;
+                    return;
+                }
+                
+                let html = `<div style="border-bottom: 1px solid ${COLORS.primaryCyan}; padding-bottom: 5px; margin-bottom: 5px;">`;
+                html += `<span style="color: ${COLORS.primaryGreen};">SAMPLES (${LabSystem.samples.length})</span>`;
+                html += `</div>`;
+                
+                LabSystem.samples.forEach((sample, idx) => {
+                    const isSelected = sample.id === this.selectedSampleId;
+                    const isAnalyzing = LabSystem.analysisQueue.find(a => a.sampleId === sample.id);
+                    
+                    const bgColor = isSelected ? COLORS.buttonActive : 'transparent';
+                    const type = LabSystem.sampleTypes[sample.type];
+                    const statusColor = sample.analyzed ? COLORS.primaryGreen : 
+                                      isAnalyzing ? COLORS.primaryOrange : COLORS.textGray;
+                    const marker = isSelected ? '►' : ' ';
+                    const statusText = sample.analyzed ? '✓' : isAnalyzing ? '⟳' : '○';
+                    
+                    html += `<div style="color: ${COLORS.textWhite}; margin: 3px 0; font-size: 11px; cursor: pointer; 
+                                        padding: 4px; background-color: ${bgColor}; border-left: 3px solid ${type.color};" 
+                                onmouseover="this.style.backgroundColor='${COLORS.buttonActive}'" 
+                                onmouseout="this.style.backgroundColor='${isSelected ? COLORS.buttonActive : 'transparent'}'"
+                                onclick="LabDisplay.selectSample(${sample.id});">`;
+                    
+                    html += `<div style="display: flex; justify-content: space-between;">`;
+                    html += `<span>${marker} ${sample.type}</span>`;
+                    html += `<span style="color: ${statusColor};">${statusText}</span>`;
+                    html += `</div>`;
+                    
+                    html += `<div style="color: ${COLORS.textGray}; font-size: 10px; margin-left: 15px;">`;
+                    html += `${sample.depth}m • Q${sample.quality}%`;
+                    html += `</div>`;
+                    
+                    html += `</div>`;
+                });
+                
+                listElement.innerHTML = html;
+            },
+            
+            updateSampleDetail() {
+                const detailElement = document.getElementById('lab-sample-detail');
+                if (!detailElement) return;
+                
+                const sample = LabSystem.getSample(this.selectedSampleId);
+                
+                if (!sample) {
+                    detailElement.innerHTML = `
+                        <div style="text-align: center; padding: 40px; color: ${COLORS.textGray};">
+                            <p>SELECT A SAMPLE</p>
+                        </div>
+                    `;
+                    return;
+                }
+                
+                const type = LabSystem.sampleTypes[sample.type];
+                const isAnalyzing = LabSystem.analysisQueue.find(a => a.sampleId === sample.id);
+                
+                let html = '';
+                
+                // Header
+                html += `<div style="border-bottom: 2px solid ${type.color}; padding-bottom: 10px; margin-bottom: 15px;">`;
+                html += `<div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 8px;">`;
+                html += `<div>`;
+                html += `<div style="color: ${type.color}; font-weight: bold; font-size: 16px;">${type.name}</div>`;
+                html += `<div style="color: ${COLORS.textGray}; font-size: 11px;">ID: ${String(sample.id).padStart(4, '0')}</div>`;
+                html += `</div>`;
+                const time = new Date(sample.timestamp);
+                html += `<div style="color: ${COLORS.textGray}; font-size: 11px; text-align: right;">`;
+                html += `${time.toLocaleTimeString()}<br>${time.toLocaleDateString()}`;
+                html += `</div>`;
+                html += `</div>`;
+                html += `</div>`;
+                
+                // Collection Info
+                html += `<div style="margin-bottom: 15px;">`;
+                html += `<div style="color: ${COLORS.primaryCyan}; font-weight: bold; font-size: 13px; margin-bottom: 8px;">COLLECTION DATA</div>`;
+                html += `<div style="color: ${COLORS.textWhite}; font-size: 12px; line-height: 1.8;">`;
+                html += `<div>Depth: <span style="color: ${COLORS.primaryGreen};">${sample.depth}m</span></div>`;
+                html += `<div>Location: <span style="color: ${COLORS.primaryGreen};">${sample.location.lat.toFixed(4)}°, ${sample.location.lon.toFixed(4)}°</span></div>`;
+                html += `<div>Quality: <span style="color: ${sample.quality > 80 ? COLORS.primaryGreen : sample.quality > 60 ? COLORS.primaryOrange : COLORS.errorRed};">${sample.quality}%</span></div>`;
+                html += `</div>`;
+                html += `</div>`;
+                
+                // Analysis Status
+                if (isAnalyzing) {
+                    const progress = ((Date.now() - isAnalyzing.startTime) / isAnalyzing.duration) * 100;
+                    html += `<div style="border: 1px solid ${COLORS.primaryOrange}; padding: 10px; margin-bottom: 15px; background: rgba(255,165,0,0.1);">`;
+                    html += `<div style="color: ${COLORS.primaryOrange}; font-weight: bold; margin-bottom: 8px;">ANALYSIS IN PROGRESS</div>`;
+                    html += `<div style="width: 100%; height: 12px; border: 1px solid ${COLORS.primaryOrange}; background: ${COLORS.screenBg};">`;
+                    html += `<div style="width: ${progress}%; height: 100%; background: ${COLORS.primaryOrange};"></div>`;
+                    html += `</div>`;
+                    html += `<div style="color: ${COLORS.textGray}; font-size: 10px; margin-top: 4px; text-align: center;">${Math.round(progress)}%</div>`;
+                    html += `</div>`;
+                } else if (sample.analyzed && sample.results) {
+                    // Analysis Results
+                    html += `<div style="border: 1px solid ${COLORS.primaryGreen}; padding: 10px; margin-bottom: 15px; background: rgba(0,255,136,0.05);">`;
+                    html += `<div style="color: ${COLORS.primaryGreen}; font-weight: bold; margin-bottom: 8px;">ANALYSIS COMPLETE</div>`;
+                    
+                    const results = sample.results;
+                    html += `<div style="color: ${COLORS.textWhite}; font-size: 12px; line-height: 1.8;">`;
+                    
+                    // Type-specific results
+                    Object.entries(results).forEach(([key, value]) => {
+                        if (key === 'findings' || key === 'discovery' || key === 'quality') return;
+                        
+                        const label = key.charAt(0).toUpperCase() + key.slice(1);
+                        if (Array.isArray(value)) {
+                            html += `<div>${label}: <span style="color: ${COLORS.primaryCyan};">${value.join(', ')}</span></div>`;
+                        } else {
+                            html += `<div>${label}: <span style="color: ${COLORS.primaryCyan};">${value}</span></div>`;
+                        }
+                    });
+                    
+                    html += `</div>`;
+                    
+                    // Findings
+                    if (results.findings && results.findings.length > 0) {
+                        html += `<div style="margin-top: 10px; padding-top: 10px; border-top: 1px solid ${COLORS.textGray};">`;
+                        html += `<div style="color: ${COLORS.primaryOrange}; font-weight: bold; font-size: 12px; margin-bottom: 5px;">FINDINGS:</div>`;
+                        results.findings.forEach(finding => {
+                            html += `<div style="color: ${COLORS.textWhite}; font-size: 11px; margin-bottom: 3px;">• ${finding}</div>`;
+                        });
+                        html += `</div>`;
+                    }
+                    
+                    html += `</div>`;
+                } else {
+                    html += `<div style="border: 1px solid ${COLORS.textGray}; padding: 10px; margin-bottom: 15px;">`;
+                    html += `<div style="color: ${COLORS.textGray}; text-align: center;">NOT YET ANALYZED</div>`;
+                    html += `<div style="color: ${COLORS.textGray}; font-size: 10px; text-align: center; margin-top: 5px;">Use MFD to start analysis</div>`;
+                    html += `</div>`;
+                }
+                
+                detailElement.innerHTML = html;
+            },
+            
+            selectSample(sampleId) {
+                this.selectedSampleId = sampleId;
+                this.updateSampleDetail();
+                this.updateSampleList();
+            },
+            
+            refresh() {
+                this.updateStorageDisplay();
+                this.updateSampleList();
+                this.updateSampleDetail();
             }
         };
 
@@ -1700,12 +2213,36 @@
 
             renderLab() {
                 this.screenContent.innerHTML = `
-                    <div class="screen-content">
-                        <h3 class="screen-subtitle">SCIENCE LAB</h3>
-                        <p>Current Experiment: ${LabSystem.currentExperiment}</p>
-                        <p>Samples Collected: ${LabSystem.samplesCollected}</p>
+                    <div style="display: flex; height: 100%; gap: 10px;">
+                        <!-- Left Panel: Sample Inventory -->
+                        <div style="width: 35%; display: flex; flex-direction: column; gap: 10px;">
+                            <!-- Storage Status -->
+                            <div style="background-color: ${COLORS.secondaryBg}; border: 2px solid ${COLORS.primaryCyan}; 
+                                        padding: 10px; border-radius: 4px;">
+                                <div style="color: ${COLORS.primaryGreen}; font-weight: bold; font-size: 14px; 
+                                            margin-bottom: 8px; text-align: center; border-bottom: 1px solid ${COLORS.primaryCyan}; 
+                                            padding-bottom: 5px;">SAMPLE STORAGE</div>
+                                <div id="lab-storage-display" style="font-family: 'Courier New', monospace; font-size: 11px; 
+                                                                    line-height: 1.5;"></div>
+                            </div>
+                            
+                            <!-- Sample List -->
+                            <div style="background-color: ${COLORS.screenBg}; border: 2px solid ${COLORS.primaryCyan}; 
+                                        padding: 10px; flex-grow: 1; overflow-y: auto; font-family: 'Courier New', monospace;">
+                                <div id="lab-sample-list" style="color: ${COLORS.primaryCyan}; font-size: 12px; line-height: 1.4;"></div>
+                            </div>
+                        </div>
+                        
+                        <!-- Right Panel: Sample Detail / Analysis -->
+                        <div style="width: 65%; background-color: ${COLORS.screenBg}; 
+                                    border: 2px solid ${COLORS.primaryCyan}; padding: 20px; 
+                                    overflow-y: auto; display: flex; flex-direction: column;">
+                            <div id="lab-sample-detail"></div>
+                        </div>
                     </div>
                 `;
+                
+                LabDisplay.init();
             },
 
             updateInstruments() {
@@ -2567,6 +3104,58 @@
         // MFD PAGES
         // ========================================
 
+        // EXTERNAL MAIN PAGE (placeholder)
+        const ExternalMainPage = {
+            enter() {
+                MFD.hideKeypads();
+                this.updateDisplay();
+            },
+
+            handleSoftKey(key) {
+                // No functions yet
+            },
+
+            updateDisplay() {
+                MFD.displayLines[0].textContent = 'EXTERNAL';
+                MFD.displayLines[1].textContent = Ship.getTime('utc');
+                MFD.displayLines[2].textContent = Ship.formatPosition();
+                this.updateSoftKeys();
+            },
+
+            updateSoftKeys() {
+                MFD.showAllSoftKeys();
+                MFD.hideSoftKeys([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+            },
+
+            exit() {}
+        };
+
+        // ENGINEERING MAIN PAGE (placeholder)
+        const EngineeringMainPage = {
+            enter() {
+                MFD.hideKeypads();
+                this.updateDisplay();
+            },
+
+            handleSoftKey(key) {
+                // No functions yet
+            },
+
+            updateDisplay() {
+                MFD.displayLines[0].textContent = 'ENGINEERING';
+                MFD.displayLines[1].textContent = Ship.getTime('utc');
+                MFD.displayLines[2].textContent = Ship.formatPosition();
+                this.updateSoftKeys();
+            },
+
+            updateSoftKeys() {
+                MFD.showAllSoftKeys();
+                MFD.hideSoftKeys([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+            },
+
+            exit() {}
+        };
+
         // HELM MAIN PAGE
         const HelmMainPage = {
             enter() {
@@ -2886,22 +3475,245 @@
 
             handleSoftKey(key) {
                 switch(key) {
-                    // No sub-pages yet
+                    case 'F2': MFD.setPage(CollectSamplePage); break;
+                    case 'F3': MFD.setPage(AnalyzeSamplePage); break;
+                    case 'F4': MFD.setPage(DeleteSamplePage); break;
                 }
             },
 
             updateDisplay() {
+                const storage = LabSystem.getStorageInfo();
+                const analyzing = LabSystem.analysisQueue.length;
+                
                 MFD.displayLines[0].textContent = 'SCIENCE LAB';
-                MFD.displayLines[1].textContent = Ship.getTime('utc');
-                MFD.displayLines[2].textContent = Ship.formatPosition();
+                MFD.displayLines[1].textContent = `${storage.used}/${storage.capacity} SAMPLES`;
+                MFD.displayLines[2].textContent = `${analyzing} ANALYZING`;
                 this.updateSoftKeys();
             },
 
             updateSoftKeys() {
                 MFD.showAllSoftKeys();
-                // No sub-pages yet
+                MFD.setSoftKeyLabel(2, 'COLLECT');
+                MFD.setSoftKeyLabel(3, 'ANALYZE');
+                MFD.setSoftKeyLabel(4, 'DELETE');
+                MFD.hideSoftKeys([1, 5, 6, 7, 8, 9]);
+            },
 
-                MFD.hideSoftKeys([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+            exit() {}
+        };
+
+        // COLLECT SAMPLE PAGE
+        const CollectSamplePage = {
+            sampleTypes: ['WATER', 'BIOLOGICAL', 'SEDIMENT', 'CHEMICAL'],
+            
+            enter() {
+                MFD.hideKeypads();
+                this.updateDisplay();
+            },
+
+            handleSoftKey(key) {
+                const keyNum = parseInt(key.substring(1));
+                
+                if (keyNum >= 1 && keyNum <= 4) {
+                    const sampleType = this.sampleTypes[keyNum - 1];
+                    const check = LabSystem.canCollect(sampleType);
+                    
+                    if (check.can) {
+                        LabSystem.collectSample(sampleType, (success, result) => {
+                            if (success) {
+                                // Update lab display if visible
+                                if (Ship.displayMode === 'lab') {
+                                    LabDisplay.refresh();
+                                }
+                            }
+                        });
+                    } else {
+                        MFD.scrollDisplay(check.reason);
+                    }
+                } else if (key === 'F5') {
+                    MFD.setPage(LabMainPage);
+                }
+            },
+
+            updateDisplay() {
+                MFD.displayLines[0].textContent = 'COLLECT SAMPLE';
+                MFD.displayLines[1].textContent = `${Ship.depth}m ${Ship.speed}kts`;
+                MFD.displayLines[2].textContent = 'SELECT TYPE';
+                this.updateSoftKeys();
+            },
+
+            updateSoftKeys() {
+                MFD.showAllSoftKeys();
+                
+                this.sampleTypes.forEach((type, idx) => {
+                    const check = LabSystem.canCollect(type);
+                    const label = type.substring(0, 3);
+                    MFD.setSoftKeyLabel(idx + 1, label);
+                    
+                    const btn = document.querySelector(`#mfd-panel button[data-key="F${idx + 1}"]`);
+                    if (btn) {
+                        btn.style.color = check.can ? COLORS.primaryGreen : COLORS.textGray;
+                    }
+                });
+                
+                MFD.setSoftKeyLabel(5, 'LAB');
+                MFD.hideSoftKeys([6, 7, 8, 9]);
+            },
+
+            exit() {
+                // Reset button colors
+                for (let i = 1; i <= 4; i++) {
+                    const btn = document.querySelector(`#mfd-panel button[data-key="F${i}"]`);
+                    if (btn) btn.style.color = '';
+                }
+            }
+        };
+
+        // ANALYZE SAMPLE PAGE
+        const AnalyzeSamplePage = {
+            enter() {
+                if (LabSystem.samples.length === 0) {
+                    MFD.scrollDisplay('NO SAMPLES');
+                    MFD.setPage(LabMainPage);
+                    return;
+                }
+                MFD.hideKeypads();
+                this.updateDisplay();
+            },
+
+            handleSoftKey(key) {
+                if (key === 'F5') {
+                    MFD.setPage(LabMainPage);
+                    return;
+                }
+                
+                const fNum = parseInt(key.substring(1));
+                if (fNum >= 1 && fNum <= 9 && fNum !== 5) {
+                    const sampleIndex = fNum - 1;
+                    if (sampleIndex < LabSystem.samples.length) {
+                        const sample = LabSystem.samples[sampleIndex];
+                        
+                        LabSystem.analyzeSample(sample.id, (success, result) => {
+                            if (!success) {
+                                MFD.scrollDisplay(result);
+                            } else {
+                                // Update lab display if visible
+                                if (Ship.displayMode === 'lab') {
+                                    LabDisplay.refresh();
+                                }
+                            }
+                        });
+                        
+                        this.updateDisplay();
+                    }
+                }
+            },
+
+            updateDisplay() {
+                MFD.displayLines[0].textContent = 'ANALYZE SAMPLE';
+                MFD.displayLines[1].textContent = 'SELECT SAMPLE';
+                MFD.displayLines[2].textContent = `${LabSystem.samples.length} TOTAL`;
+                this.updateSoftKeys();
+            },
+
+            updateSoftKeys() {
+                MFD.showAllSoftKeys();
+                MFD.setSoftKeyLabel(5, 'LAB');
+                
+                const keysToHide = [];
+                for (let i = 1; i <= 9; i++) {
+                    if (i === 5) continue;
+                    const sampleIndex = i - 1;
+                    if (sampleIndex < LabSystem.samples.length) {
+                        const sample = LabSystem.samples[sampleIndex];
+                        const label = sample.type.substring(0, 3);
+                        MFD.setSoftKeyLabel(i, label);
+                        
+                        const btn = document.querySelector(`#mfd-panel button[data-key="F${i}"]`);
+                        if (btn) {
+                            const isAnalyzing = LabSystem.analysisQueue.find(a => a.sampleId === sample.id);
+                            btn.style.color = sample.analyzed ? COLORS.primaryGreen : 
+                                            isAnalyzing ? COLORS.primaryOrange : COLORS.textWhite;
+                        }
+                    } else {
+                        keysToHide.push(i);
+                    }
+                }
+                MFD.hideSoftKeys(keysToHide);
+            },
+
+            exit() {
+                // Reset button colors
+                for (let i = 1; i <= 9; i++) {
+                    if (i === 5) continue;
+                    const btn = document.querySelector(`#mfd-panel button[data-key="F${i}"]`);
+                    if (btn) btn.style.color = '';
+                }
+            }
+        };
+
+        // DELETE SAMPLE PAGE
+        const DeleteSamplePage = {
+            enter() {
+                if (LabSystem.samples.length === 0) {
+                    MFD.scrollDisplay('NO SAMPLES');
+                    MFD.setPage(LabMainPage);
+                    return;
+                }
+                MFD.hideKeypads();
+                this.updateDisplay();
+            },
+
+            handleSoftKey(key) {
+                if (key === 'F5') {
+                    MFD.setPage(LabMainPage);
+                    return;
+                }
+                
+                const fNum = parseInt(key.substring(1));
+                if (fNum >= 1 && fNum <= 9 && fNum !== 5) {
+                    const sampleIndex = fNum - 1;
+                    if (sampleIndex < LabSystem.samples.length) {
+                        const sample = LabSystem.samples[sampleIndex];
+                        LabSystem.deleteSample(sample.id);
+                        MFD.scrollDisplay(`${sample.type} DELETED`);
+                        
+                        if (Ship.displayMode === 'lab') {
+                            LabDisplay.refresh();
+                        }
+                        
+                        if (LabSystem.samples.length === 0) {
+                            MFD.setPage(LabMainPage);
+                        } else {
+                            this.updateDisplay();
+                        }
+                    }
+                }
+            },
+
+            updateDisplay() {
+                MFD.displayLines[0].textContent = 'DELETE SAMPLE';
+                MFD.displayLines[1].textContent = 'SELECT SAMPLE';
+                MFD.displayLines[2].textContent = `${LabSystem.samples.length} SAMPLES`;
+                this.updateSoftKeys();
+            },
+
+            updateSoftKeys() {
+                MFD.showAllSoftKeys();
+                MFD.setSoftKeyLabel(5, 'LAB');
+                
+                const keysToHide = [];
+                for (let i = 1; i <= 9; i++) {
+                    if (i === 5) continue;
+                    const sampleIndex = i - 1;
+                    if (sampleIndex < LabSystem.samples.length) {
+                        const sample = LabSystem.samples[sampleIndex];
+                        MFD.setSoftKeyLabel(i, sample.type.substring(0, 3));
+                    } else {
+                        keysToHide.push(i);
+                    }
+                }
+                MFD.hideSoftKeys(keysToHide);
             },
 
             exit() {}
@@ -3693,6 +4505,12 @@
                     "name": "Specialist Nicole Brooks",
                     "role": "Communications Officer",
                     "bio": "Nicole manages all communications, both internal and external. Her quick thinking and technical skills keep the crew connected to the outside world."
+                },
+                "labTechnician": {
+                    "id": "labTechnician",
+                    "name": "Dr. Sarah Chen",
+                    "role": "Chief Science Officer",
+                    "bio": "Dr. Chen is a marine biologist with a passion for deep-sea ecosystems. Her expertise in sample analysis and species identification has led to numerous discoveries in extreme environments."
                 }
             },
             "contacts": {
@@ -3736,6 +4554,7 @@
             Ship.updateRates(delta);
             Ship.updatePosition();
             OperationSystem.checkObjectives();
+            LabSystem.updateAnalysis(); 
             lastUpdateTime = now;
             
             // Update displays based on current mode
