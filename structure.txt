@@ -1,0 +1,5 @@
+AquaNova/
+│
+├── index.html                  # Main page
+├── style.css                   # Global styles 
+└── main.js                     # Main game
