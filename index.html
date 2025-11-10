@@ -560,6 +560,7 @@
 
         window.addEventListener('resize', applyScale);
         window.addEventListener('load', applyScale);
+
         // ========================================
         // GLOBAL CONSTANTS AND UTILITIES
         // ========================================
@@ -759,7 +760,7 @@
                         CommSystem.receiveMessage({
                             from: 'sensors',
                             subject: 'Unusual Contact Detected',
-                            message: 'Captain, I\'m picking up metallic echoes at bearing 270, range 0.5nm. Rhythmic pattern suggests artificial origin. Not on any charts. Should we investigate?',
+                            message: 'Captain, I\'m picking up metallic echoes at bearing 270, range 18.5nm. Pattern suggests artificial origin. Not on any charts.',
                             timestamp: Date.now(),
                             type: 'event',
                             choices: [
@@ -827,7 +828,7 @@
                 CommSystem.receiveMessage({
                     from: 'operationsDirector',
                     subject: 'Mission Complete',
-                    message: `Excellent work, Captain. Mission "${mission.name}" is complete. Credits earned: ${mission.rewards.credits}. Return to port for debriefing.`,
+                    message: `Excellent work, Captain. Mission "${mission.name}" is complete. The UEO is funding you ${mission.rewards.credits} credits. Return to port for debriefing.`,
                     timestamp: Date.now(),
                     type: 'mission_complete'
                 });
@@ -876,6 +877,8 @@
 
             ndRange: 10,
             ndRangeOptions: CONFIG.ND_RANGES,
+            ndViewMode: 'forward', // 'forward' | 'full'  (Helm uses this)
+            toggleNDView() { this.ndViewMode = this.ndViewMode === 'forward' ? 'full' : 'forward'; },
 
             missionStartTime: Date.now(),
 
@@ -2608,66 +2611,84 @@
              */
 
             drawHelmND() {
-                this.draw('canvas-nd', {
-                    showLabels: true,
-                    ownshipSize: 'normal',
-                    enableClick: true,
-                    headingBoxY: 25,
-                    padding: 20
-                });
+              this.draw('canvas-nd', {
+                showLabels: true,
+                ownshipSize: 'normal',
+                enableClick: true,
+                headingBoxY: 25,
+                viewMode: Ship.ndViewMode // 'forward' | 'full'
+              });
             },
             
             drawNavND() {
-                this.draw('canvas-nav-nd', {
-                    showLabels: true,
-                    ownshipSize: 'large',
-                    enableClick: true,
-                    headingBoxY: 30,
-                    padding: 30
-                });
+              this.draw('canvas-nav-nd', {
+                showLabels: true,
+                ownshipSize: 'large',
+                enableClick: true,
+                headingBoxY: 30,
+                viewMode: 'full'
+              });
             },
 
             draw(canvasId, options = {}) {
-                const canvas = document.getElementById(canvasId);
-                if (!canvas) return;
-                
-                const ctx = canvas.getContext('2d');
-                const w = canvas.width;
-                const h = canvas.height;
-                const centerX = w / 2;
-                const centerY = h / 2;
-                const radius = Math.min(w, h) / 2 - (options.padding || 20);
-                
-                // Clear
-                ctx.clearRect(0, 0, w, h);
-                ctx.fillStyle = COLORS.screenBg;
-                ctx.fillRect(0, 0, w, h);
-                
-                // Draw rotating compass rose
-                ctx.save();
-                ctx.translate(centerX, centerY);
-                ctx.rotate(-(Ship.heading + 90) * Math.PI / 180);
-                this.drawCompassRose(ctx, radius);
-                ctx.restore();
-                
-                // Draw static elements
-                this.drawRangeRings(ctx, centerX, centerY, radius, Ship.ndRange);
-                this.drawWaypoints(ctx, centerX, centerY, radius, Ship.ndRange, Ship.heading, options.showLabels || false);
-                this.drawOwnship(ctx, centerX, centerY, options.ownshipSize || 'normal');
-                this.drawHeadingBox(ctx, centerX, centerY, Ship.heading, options.headingBoxY || 25);
-                
-                // Draw info overlays
-                if (options.showRange !== false) {
-                    this.drawRangeIndicator(ctx, w, h);
-                }
-                if (options.showPosition !== false) {
-                    this.drawPositionInfo(ctx, w, h);
-                }
-                
-                // Setup click handler if requested
-                if (options.enableClick) {
-                    canvas.onclick = (e) => this.handleClick(e, canvas);
-                }
+              const canvas = document.getElementById(canvasId);
+              if (!canvas) return;
+
+              const ctx = canvas.getContext('2d');
+              const w = canvas.width;
+              const h = canvas.height;
+
+              // Choose mode: explicit in options; otherwise Helm uses Ship.ndViewMode, Nav uses 'full'
+              const inferred = (canvasId === 'canvas-nd') ? (Ship.ndViewMode || 'forward') : 'full';
+              const view = options.viewMode || inferred; // 'forward' | 'full'
+
+              // Circle geometry to FILL the canvas in both modes
+              let centerX = w / 2;
+              let centerY, radius;
+
+              if (view === 'forward') {
+                // Reserve bottom margin equal to the ownship triangle height (+padding) so the apex is visible
+                const shipTriangleH = (options.ownshipSize === 'large') ? 24 : (options.ownshipSize === 'small') ? 18 : 20;
+                const ownshipMargin = shipTriangleH + 8; // padding below the apex
+                radius = Math.min(w / 2, h - ownshipMargin);
+                centerY = radius; // top of arc at y=0; apex inside canvas at y=centerY
+              } else {
+                // Full circle inside canvas with a small margin
+                const margin = options.padding ?? 20;
+                radius = Math.min(w, h) / 2 - margin;
+                centerY = h / 2;
+              }
+
+              // Ownship placement
+              const ownshipY = centerY; // Apex of ownship = ship position = range-ring center
+
+              // Background
+              ctx.clearRect(0, 0, w, h);
+              ctx.fillStyle = COLORS.screenBg;
+              ctx.fillRect(0, 0, w, h);
+
+              // Rotating compass rose
+              ctx.save();
+              ctx.translate(centerX, centerY);
+              ctx.rotate(-(Ship.heading + 90) * Math.PI / 180);
+              this.drawCompassRose(ctx, radius);
+              ctx.restore();
+
+              // Static overlays
+              this.drawRangeRings(ctx, centerX, centerY, radius, Ship.ndRange);
+              this.drawWaypoints(ctx, centerX, centerY, radius, Ship.ndRange, Ship.heading, !!options.showLabels);
+
+              // Ownship + heading box
+              this.drawOwnship(ctx, centerX, ownshipY, options.ownshipSize || 'normal');
+              this.drawHeadingBox(ctx, centerX, centerY, Ship.heading, options.headingBoxY || 25);
+
+              if (options.showRange !== false) this.drawRangeIndicator(ctx, w, h);
+              if (options.showPosition !== false) this.drawPositionInfo(ctx, w, h);
+
+              // Click to add waypoint
+              if (options.enableClick) {
+                canvas.onclick = (e) => this.handleClick(e, canvas);
+              }
             },
             
             // === RENDERING PRIMITIVES ===
@@ -2861,19 +2882,33 @@
                 }
             },
             
-            drawOwnship(ctx, centerX, centerY, size) {
-                const scale = size === 'large' ? 1.2 : 1;
-                ctx.strokeStyle = COLORS.textWhite;
-                ctx.fillStyle = COLORS.screenBg;
-                ctx.lineWidth = size === 'large' ? 3 : 2;
+            drawOwnship(ctx, x, y, size = 'normal') {
+              ctx.save();
+              ctx.strokeStyle = COLORS.textWhite;
+              ctx.lineWidth = 2;
+              ctx.fillStyle = COLORS.textWhite;
 
-                ctx.beginPath();
-                ctx.moveTo(centerX, centerY - 12 * scale);
-                ctx.lineTo(centerX + 10 * scale, centerY + 12 * scale);
-                ctx.lineTo(centerX - 10 * scale, centerY + 12 * scale);
-                ctx.closePath();
-                ctx.fill();
-                ctx.stroke();
+              // Preserve your current scaling
+              const h = (size === 'large') ? 24 : (size === 'small') ? 18 : 20;
+              const base = h * 0.8;
+
+              // Instead of centering on (x, y), treat it as the TOP (apex) of the triangle
+              const apexX = x;
+              const apexY = y;           // Ship position = range-ring center
+              const baseY = y + h;       // Base sits below the apex
+
+              const leftX = x - base / 2;
+              const rightX = x + base / 2;
+
+              // Draw your same shape — apex up
+              ctx.beginPath();
+              ctx.moveTo(apexX, apexY);      // apex (ship position)
+              ctx.lineTo(leftX, baseY);
+              ctx.lineTo(rightX, baseY);
+              ctx.closePath();
+              ctx.stroke();
+
+              ctx.restore();
             },
             
             drawHeadingBox(ctx, centerX, centerY, heading, boxY) {
@@ -2915,41 +2950,68 @@
             
             // === INTERACTION ===
             handleClick(event, canvas) {
-                const rect = canvas.getBoundingClientRect();
-                const x = event.clientX - rect.left;
-                const y = event.clientY - rect.top;
-                
-                const centerX = canvas.width / 2;
-                const centerY = canvas.height / 2;
-                const relX = x - centerX;
-                const relY = y - centerY;
-                
-                const angle = Math.atan2(relX, -relY) * 180 / Math.PI;
-                const bearing = Utils.normalizeHeading(Ship.heading + angle);
-                const radius = Math.min(canvas.width, canvas.height) / 2 - 30;
-                const distance = Math.sqrt(relX * relX + relY * relY) / radius * Ship.ndRange;
-                
-                // Convert to lat/lon and create waypoint
-                const distanceRad = distance / 3440.065;
-                const bearingRad = bearing * Math.PI / 180;
-                const lat1 = Ship.lat * Math.PI / 180;
-                const lon1 = Ship.lon * Math.PI / 180;
-                
-                const lat2 = Math.asin(Math.sin(lat1) * Math.cos(distanceRad) + Math.cos(lat1) * Math.sin(distanceRad) * Math.cos(bearingRad));
-                const lon2 = lon1 + Math.atan2(Math.sin(bearingRad) * Math.sin(distanceRad) * Math.cos(lat1), Math.cos(distanceRad) - Math.sin(lat1) * Math.sin(lat2));
-                
-                const lat = lat2 * 180 / Math.PI;
-                const lon = lon2 * 180 / Math.PI;
-                
-                WaypointSystem.createWaypoint(null, lat, lon, Ship.depth, 'NAVIGATION', 'WAYPOINT');
-                
-                // Refresh displays based on current mode
-                if (Ship.displayMode === 'nav') {
-                    NavFMC.update();
-                    NavigationDisplay.drawNavND();
-                } else {
-                    NavigationDisplay.drawHelmND();
+              const rect = canvas.getBoundingClientRect();
+              const x = event.clientX - rect.left;
+              const y = event.clientY - rect.top;
+
+              const w = canvas.width;
+              const h = canvas.height;
+              const isHelm = canvas.id === 'canvas-nd';
+              const view = isHelm ? (Ship.ndViewMode || 'forward') : 'full';
+
+              // Same geometry as draw()
+              let centerX = w / 2;
+              let centerY, radius;
+              if (view === 'forward') {
+                const shipTriangleH = (canvas.id === 'canvas-nav-nd') ? 24 : 20; // nav uses 'large', helm uses 'normal'
+                const ownshipMargin = shipTriangleH + 8;
+                radius = Math.min(w / 2, h - ownshipMargin);
+                centerY = radius;
+              } else {
+                const margin = 20;
+                radius = Math.min(w, h) / 2 - margin;
+                centerY = h / 2;
+              }
+
+              const relX = x - centerX;
+              const relY = y - centerY;
+
+              // Bearing clockwise from up; then add ship heading
+              const angle = Math.atan2(relX, -relY) * 180 / Math.PI;
+              const bearing = Utils.normalizeHeading(Ship.heading + angle);
+
+              // Range in current ND range units
+              const distance = Math.sqrt(relX * relX + relY * relY) / radius * Ship.ndRange;
+
+              // Convert to lat/lon (assumes ND range in NM)
+              const dNm = distance;
+              const brgRad = bearing * Math.PI / 180;
+
+              const R = 3440.065; // Earth radius (NM)
+              const lat1 = Ship.lat * Math.PI / 180;
+              const lon1 = Ship.lon * Math.PI / 180;
+              const dr = dNm / R;
+
+              const lat2 = Math.asin(Math.sin(lat1) * Math.cos(dr) + Math.cos(lat1) * Math.sin(dr) * Math.cos(brgRad));
+              const lon2 = lon1 + Math.atan2(
+                Math.sin(brgRad) * Math.sin(dr) * Math.cos(lat1),
+                Math.cos(dr) - Math.sin(lat1) * Math.sin(lat2)
+              );
+
+              const lat = lat2 * 180 / Math.PI;
+              const lon = lon2 * 180 / Math.PI;
+
+              WaypointSystem.createWaypoint(null, lat, lon, Ship.depth, 'NAVIGATION', 'WAYPOINT');
+
+              // Refresh active display
+              if (Ship.displayMode === 'nav') {
+                if (typeof NavFMC !== 'undefined' && NavFMC && typeof NavFMC.update === 'function') {
+                  NavFMC.update();
                 }
+                NavigationDisplay.drawNavND();
+              } else {
+                NavigationDisplay.drawHelmND();
+              }
             }
         };
 
@@ -3214,6 +3276,11 @@
                     case 'F5': MFD.setPage(HeadingPage); break;
                     case 'F6': MFD.setPage(DepthPage); break;
                     case 'F7': MFD.setPage(RangePage); break;
+                    case 'F8':
+                      Ship.toggleNDView();
+                      this.updateDisplay();
+                      if (Ship.displayMode === 'helm') NavigationDisplay.drawHelmND();
+                      break;
                 }
             },
 
@@ -3230,7 +3297,8 @@
                 MFD.setSoftKeyLabel(5, 'HEADING');
                 MFD.setSoftKeyLabel(6, 'DEPTH');
                 MFD.setSoftKeyLabel(7, 'RANGE');
-                MFD.hideSoftKeys([1, 2, 3, 8, 9]);
+                MFD.setSoftKeyLabel(8, Ship.ndViewMode === 'forward' ? 'VIEW:FULL' : 'VIEW:FWD');
+                MFD.hideSoftKeys([1, 2, 3, 9]);
             },
 
             exit() {}
