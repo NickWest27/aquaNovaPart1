@@ -1,5 +1,65 @@
 AquaNova/
 │
-├── index.html                  # Main page
+├── index.html                  # Main splash page
 ├── style.css                   # Global styles 
-└── main.js                     # Main game
+├── main.js                     # Bootstraps the game and sorts and syncs game saves in cache, json, and state to the latest version
+│
+├── assets/                     # Images, audio, fonts
+│   └──  images/                # Images used for frames or other
+│
+├── game/                       # Core game logic and state
+│   └── state.js                # Ships state, single source of truth
+│   │
+│   └── systems/                # Modular ship systems
+│       ├── missionComputer/    # Similar to FMC/MCDU of modern airliner (Formaly known as MFD)
+│       │   └── missionComputer.js     # Handles calculation (drift, routing between waypoints, etc.) pulls from ship state, passes to navComputer 
+│       └── navComputer/        # Navigation display
+│           ├── navComputer.js  # Handles calculations on how to draw navigation display (canvas with SVG overlay)
+│           └── navComputer.css # Styling of navigation display
+├──  ui/                        # UI Components and station screens
+│   ├──  bridge/                # Bridge station
+│   │   ├── bridge.html         # bridgeFrame with cutouts for various displays, place orders for ship control and see results on screens 
+│   │   ├──bridge.js           # Control of the buttons, and displays
+│   │   └── bridge.css          # Style and tilt displays to fit in the bridgeFrame giving a 3D perspective.
+│   │
+│   ├── helm/                   # Helm station for ship control such as ballast, trim, thrust, etc ...
+│   │   ├── helm.html
+│   │   ├── helm.js
+│   │   └── helm.css
+│   │
+│   ├── sensors/                # Sensors station such as sonar etc ...
+│   │   ├── sensors.html
+│   │   ├── sensors.js
+│   │   └── sensors.css
+│   │
+│   ├── communications/         # Communications for radio, data, satellite etc...
+│   │   ├── comms.html
+│   │   ├── comms.js
+│   │   └── comms.css
+|   |
+│   ├── science/                # Science station for research and medical bay
+│   │   ├── science.html
+│   │   ├── science.js
+│   │   └── science.css
+|   |
+│   ├── engineering/            # Engineering for ship systems like life support, electrical, fuel, hydraulics, propulsion,...
+│   │   ├── engineering.html
+│   │   ├── engineering.js
+│   │   └── engineering.css
+│   │
+│   └── captains-quarters/      # Handles game settings
+│       ├── quarters.html       # Captains room UI
+│       ├── quarters.js
+│       ├── quarters.css
+│       └── logbook/            # Handles the ships logbook for taking notes and save/revert function
+│           ├── logbook.html    # The digital logbook UI
+│           ├── logbook.js      # Handles logbook entries and logbook shelf for managing campaigns.
+│           └── logbook.css
+│
+└── utils/                      # Reusable helpers, Utility functions (time, date, formatting)
+    ├── displayManager.js       # Unified display management system combining scaling and settings
+    ├── pdaOverlay.js           # Generates the global PDA for menu options and displaying crew bios, contacts, tasks...
+    ├── communicatorOverlay.js  # Communicator logic for crew dialogue
+    └── keyboardUnit/           # Keyboard Unit
+           ├── keyboard.css     # 
+           └── keyboard.js      #
